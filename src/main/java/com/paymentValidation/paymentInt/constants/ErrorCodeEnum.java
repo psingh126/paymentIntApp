@@ -1,0 +1,27 @@
+package com.paymentValidation.paymentInt.constants;
+
+import lombok.Getter;
+
+@Getter
+public enum ErrorCodeEnum {
+
+    GENERIC_ERROR("10000", "Something went wrong. Please try again later."),
+    INVALID_FIRST_NAME("10001", "Invalid First name. Contains 'TEMP'"),
+    VALIDATOR_NOT_FOUND("10002", "No validator found for the configured validator name."),
+    EMPTY_REQUEST_BODY("10003", "Request body cannot be null or empty."),
+    INVALID_JSON_BODY("10004", "Request body must be a valid JSON object."),
+    JSON_SERIALIZATION_FAILED("10005", "Failed to convert error response to JSON."),
+    HMAC_GENERATION_FAILED("10006", "Failed to generate HMAC-SHA256 signature."),
+    MISSING_HMAC_SIGNATURE("10007", "Incoming HMAC signature cannot be null or empty."),
+    HMAC_SIGNATURE_MISMATCH("10008", "HMAC signature mismatch. Payment request is invalid."),
+    HMAC_VERIFICATION_FAILED("10009", "Failed to verify HMAC-SHA256 signature."),
+    DUPLICATE_TRANSACTION("10010", "Duplicate transaction. This payment request has already been submitted.");
+
+    private final String code;
+    private final String message;
+
+    ErrorCodeEnum(String code, String message) {
+        this.code = code;
+        this.message = message;
+    }
+}
