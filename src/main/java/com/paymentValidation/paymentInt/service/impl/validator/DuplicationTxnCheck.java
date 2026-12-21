@@ -19,10 +19,20 @@ public class DuplicationTxnCheck implements BusinessValidator {
         String reference = request == null || request.getPayment() == null
                 ? null : request.getPayment().getMerchantTxnRef();
         if (reference == null || reference.isBlank()) {
-            throw new ValidationException(ErrorCodeEnum.INVALID_JSON_BODY, null);
+            throw new ValidationException(
+
+                ErrorCodeEnum.GENERIC_ERROR.getErrorCode(),
+                ErrorCodeEnum.GENERIC_ERROR.getErrorMessage(),
+                null);
+            
+                
+        
         }
         if (!submittedReferences.add(reference)) {
-            throw new ValidationException(ErrorCodeEnum.DUPLICATE_TRANSACTION, null);
+            throw new ValidationException(
+                ErrorCodeEnum.DUPLICATE_TRANSACTION.getErrorCode(),
+                ErrorCodeEnum.DUPLICATE_TRANSACTION.getErrorMessage(),
+                null);
         }
     }
 }

@@ -4,7 +4,7 @@ import com.paymentValidation.paymentInt.pojo.PaymentRequest;
 
 public interface BusinessValidator {
 
-     void validatePayment(PaymentRequest paymentDetails);
+     void validatePayment(PaymentRequest req);
 
    
 

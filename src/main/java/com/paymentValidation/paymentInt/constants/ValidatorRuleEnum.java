@@ -1,4 +1,5 @@
 package com.paymentValidation.paymentInt.constants;
+import org.springframework.http.HttpStatus;
 
 import com.paymentValidation.paymentInt.service.impl.validator.DuplicationTxnCheck;
 import com.paymentValidation.paymentInt.service.interfaces.BusinessValidator;
@@ -8,34 +9,32 @@ public enum ValidatorRuleEnum {
 
     CHECK1("DUPLICATION_TXN_RULE", DuplicationTxnCheck.class);
 
-    private final String ruleName;
+    private final String validatorName;
     private final Class<? extends BusinessValidator> validatorClass;
 
-    ValidatorRuleEnum(String ruleName, Class<? extends BusinessValidator> validatorClass) {
-        this.ruleName = ruleName;
+    ValidatorRuleEnum(String validatorName, Class<? extends BusinessValidator> validatorClass) {
+        this.validatorName = validatorName;
         this.validatorClass = validatorClass;
     }
 
-    public static Class<? extends BusinessValidator> getValidatorClassByName(String ruleName) {
-        return fromRuleName(ruleName).getValidatorClass();
-    }
-
-    public static ValidatorRuleEnum fromRuleName(String rule) {
-        String name = rule.trim();
-        for (ValidatorRuleEnum validator : values()) {
-            if (validator.ruleName.equals(name) || validator.name().equals(name)) {
-                return validator;
-            }
-        }
-        throw new ValidationException(ErrorCodeEnum.VALIDATOR_NOT_FOUND, null);
-    }
-
-    public String getRuleName() {
-        return ruleName;
+    public String getValidatorName() {
+        return validatorName;
     }
 
     public Class<? extends BusinessValidator> getValidatorClass() {
         return validatorClass;
+    }
+
+    public static Class<? extends BusinessValidator> getValidatorClassByName(String validatorName) {
+        for (ValidatorRuleEnum rule : ValidatorRuleEnum.values()) {
+            if (rule.validatorName.equals(validatorName)) {
+                return rule.validatorClass;
+            }
+        }
+        throw new ValidationException(
+            ErrorCodeEnum.VALIDATOR_NOT_FOUND.getErrorCode(),
+            ErrorCodeEnum.VALIDATOR_NOT_FOUND.getErrorMessage(),
+            HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
 }

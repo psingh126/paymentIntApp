@@ -17,11 +17,11 @@ public enum ErrorCodeEnum {
     HMAC_VERIFICATION_FAILED("10009", "Failed to verify HMAC-SHA256 signature."),
     DUPLICATE_TRANSACTION("10010", "Duplicate transaction. This payment request has already been submitted.");
 
-    private final String code;
-    private final String message;
+    private final String errorCode;
+    private final String errorMessage;
 
-    ErrorCodeEnum(String code, String message) {
-        this.code = code;
-        this.message = message;
+    ErrorCodeEnum(String errorCode, String errorMessage) {
+        this.errorCode = errorCode;
+        this.errorMessage = errorMessage;
     }
 }

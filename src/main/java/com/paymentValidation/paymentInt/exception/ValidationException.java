@@ -1,16 +1,25 @@
 package com.paymentValidation.paymentInt.exception;
 
-import com.paymentValidation.paymentInt.constants.ErrorCodeEnum;
 
+import org.springframework.http.HttpStatus;
+
+import lombok.Data;
+
+
+
+@Data
 public class ValidationException extends RuntimeException {
+   
     private final String errorCode;
+    private final String errorMessage;
+    private final HttpStatus httpStatus;
 
-    public ValidationException(ErrorCodeEnum error, Throwable cause) {
-        super(error.getMessage(), cause);
-        this.errorCode = error.getCode();
+
+    public ValidationException(String errorCode, String errorMessage, HttpStatus httpStatus) {
+        this.errorCode = errorCode;
+        this.errorMessage = errorMessage;
+        this.httpStatus = httpStatus;
     }
 
-    public String getErrorCode() {
-        return errorCode;
-    }
+
 }
