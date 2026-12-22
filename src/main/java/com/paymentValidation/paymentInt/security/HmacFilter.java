@@ -6,6 +6,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -14,8 +16,10 @@ import tools.jackson.core.JacksonException;
 import java.io.IOException;
 import java.util.List;
 
+
+@Slf4j
 public final class HmacFilter extends OncePerRequestFilter {
-    private static final String SIGNATURE_HEADER = "X-Signature";
+    private static final String SIGNATURE_HEADER = "Hmac-Signature";
     private final HmacSHAService hmacService;
     private final JsonUtil jsonUtil;
 
@@ -29,6 +33,7 @@ public final class HmacFilter extends OncePerRequestFilter {
                                     FilterChain chain) throws IOException, ServletException {
         String signature = request.getHeader(SIGNATURE_HEADER);
         if (signature == null || signature.isBlank()) {
+            log.warn("Payment authentication rejected because {} is missing or blank", SIGNATURE_HEADER);
             throw new BadCredentialsException("Missing payment signature");
         }
 

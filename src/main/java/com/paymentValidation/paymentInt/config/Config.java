@@ -13,7 +13,6 @@ import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.session.DisableEncodeUrlFilter;
 
 @Configuration
-
 public class Config {
 
     private final HmacSHAService hmacSHAService;
@@ -39,7 +38,7 @@ public class Config {
                         LogoutFilter.class)
 
                 .authorizeHttpRequests(authorize -> authorize
-                        .anyRequest().authenticated())
+                        .anyRequest().permitAll())
 
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS));

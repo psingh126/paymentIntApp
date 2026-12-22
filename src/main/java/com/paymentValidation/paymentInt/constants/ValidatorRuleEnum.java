@@ -7,7 +7,7 @@ import com.paymentValidation.paymentInt.exception.ValidationException;
 
 public enum ValidatorRuleEnum {
 
-    CHECK1("DUPLICATION_TXN_RULE", DuplicationTxnCheck.class);
+    DUPLICATION_TXN_CHECK("DUPLICATION_TXN_CHECK", DuplicationTxnCheck.class);
 
     private final String validatorName;
     private final Class<? extends BusinessValidator> validatorClass;

@@ -32,8 +32,6 @@ public class PaymentServiceImpl implements PaymentService {
     public String createPayment(PaymentRequest request, String paymentDetails) {
 
         log.info("Using rulelist: {}", rulelist);
-        log.info("Payment details: {}", paymentDetails);
-        log.info("Payment request: {}", request);
 
         List<String> rules = List.of(rulelist.split(","));
         log.info("Parsed rules: {}", rules);

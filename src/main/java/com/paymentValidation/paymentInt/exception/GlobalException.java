@@ -1,5 +1,7 @@
 package com.paymentValidation.paymentInt.exception;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.stream.Collectors;
@@ -18,8 +20,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 @RestControllerAdvice
 public class GlobalException {
 
-    @lombok.Getter
-    @lombok.AllArgsConstructor
+    @Getter
+    @AllArgsConstructor
     public static class ErrorResponse {
         private final String errorCode;
         private final String message;

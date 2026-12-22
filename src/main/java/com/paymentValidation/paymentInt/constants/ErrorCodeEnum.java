@@ -15,7 +15,9 @@ public enum ErrorCodeEnum {
     MISSING_HMAC_SIGNATURE("10007", "Incoming HMAC signature cannot be null or empty."),
     HMAC_SIGNATURE_MISMATCH("10008", "HMAC signature mismatch. Payment request is invalid."),
     HMAC_VERIFICATION_FAILED("10009", "Failed to verify HMAC-SHA256 signature."),
-    DUPLICATE_TRANSACTION("10010", "Duplicate transaction. This payment request has already been submitted.");
+    DUPLICATE_TRANSACTION("10010", "Duplicate transaction. This payment request has already been submitted."),
+    INVALID_HTTP_REQUEST("10011", "A valid HTTP request with a method and an HTTP or HTTPS URL is required."),
+    HTTP_REQUEST_FAILED("10012", "Unable to obtain a response from the upstream service.");
 
     private final String errorCode;
     private final String errorMessage;

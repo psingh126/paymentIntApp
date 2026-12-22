@@ -31,18 +31,26 @@ public class HamcSHAImpl implements HmacSHAService {
             javax.crypto.spec.SecretKeySpec secretKeySpec = new javax.crypto.spec.SecretKeySpec(secretKey, HMAC_SHA_ALGORITHM);
             mac.init(secretKeySpec);
             byte[] hmacBytes = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
-            return Base64.getEncoder().encodeToString(hmacBytes);
+            String signature = Base64.getEncoder().encodeToString(hmacBytes);
+            log.info("Generated HMAC-SHA256 signature using the configured key: {}", signature);
+            return signature;
         } catch (Exception e) {
-            log.error("Error generating HMAC SHA: {}", e.getMessage());
+            log.error("HMAC-SHA256 generation failed ({})", e.getClass().getSimpleName());
             throw new RuntimeException("Error generating HMAC SHA", e);
         }
     }
 
     @Override
-    public boolean verifyHmacSHA(String jsonInput, String hmac) {
-        String generatedHmac = generateHmacSHA(jsonInput);
-        return hmac != null && MessageDigest.isEqual(generatedHmac.getBytes(StandardCharsets.UTF_8),
+    public boolean verifyHmacSHA(String data, String hmac) {
+        String generatedHmac = generateHmacSHA(data);
+        boolean verified = hmac != null && MessageDigest.isEqual(generatedHmac.getBytes(StandardCharsets.UTF_8),
                 hmac.getBytes(StandardCharsets.UTF_8));
+        if (verified) {
+            log.info("HMAC-SHA256 signature verified: {}", hmac);
+        } else {
+            log.warn("HMAC-SHA256 signature verification failed");
+        }
+        return verified;
     }
 
   

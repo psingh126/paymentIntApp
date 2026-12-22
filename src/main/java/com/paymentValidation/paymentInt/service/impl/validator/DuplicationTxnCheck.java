@@ -12,6 +12,7 @@ import com.paymentValidation.paymentInt.service.interfaces.BusinessValidator;
 
 @Component
 public class DuplicationTxnCheck implements BusinessValidator {
+
     private final Set<String> submittedReferences = ConcurrentHashMap.newKeySet();
 
     @Override

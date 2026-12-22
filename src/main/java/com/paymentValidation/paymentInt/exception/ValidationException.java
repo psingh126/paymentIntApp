@@ -1,6 +1,5 @@
 package com.paymentValidation.paymentInt.exception;
 
-
 import org.springframework.http.HttpStatus;
 
 import lombok.Data;

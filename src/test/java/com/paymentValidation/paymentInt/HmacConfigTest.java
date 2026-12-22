@@ -46,7 +46,7 @@ class HmacConfigTest {
             String body = "{ \"user\":null, \"payment\":null }";
             String signature = context.getBean(HamcSHAImpl.class)
                     .generateHmacSHA("{\"payment\":null,\"user\":null}");
-            for (String path : new String[]{"/v1/payment/validate", "/v1/payments/validate"}) {
+            for (String path : new String[]{"/v1/payments/create", "/v1/payments/validate"}) {
                 mvc.perform(post(path).contentType("application/json")
                         .header("X-Signature", signature).content(body))
                         .andExpect(status().isOk()).andExpect(content().string(body));

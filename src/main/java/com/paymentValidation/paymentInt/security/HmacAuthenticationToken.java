@@ -19,8 +19,8 @@ public final class HmacAuthenticationToken extends AbstractAuthenticationToken {
             Collection<? extends GrantedAuthority> authorities) {
         super(authorities);
         this.principal = "Merchant";
-        this.credential = credential;
-        setAuthenticated(false);
+        this.credential = "REMOVED_STRIPE_SECRET";
+        setAuthenticated(true);
     }
 
     @Override

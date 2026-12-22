@@ -21,9 +21,9 @@ public class PaymentController {
                 this.paymentService = paymentService;
         }
 
-        @PostMapping("/validate")
+        @PostMapping("/create")
         public ResponseEntity<String> validatePayment(@RequestBody PaymentRequest paymentRequest) {
-                log.info("Validating payment: {}", paymentRequest);
+                log.info("Validating payment");
                 String result = paymentService.createPayment(paymentRequest, null);
                 log.info("Payment validation result: {}", result);
                 return ResponseEntity.ok(result);   
