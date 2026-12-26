@@ -12,8 +12,9 @@ public class CheckoutSessionReq {
     private List<LineItem> lineItems;
 
 
+    @Data
     public static class LineItem {
-        private String Currency;
+        private String currency;
         private String productName;
         private Integer amount;
         private Integer quantity;
