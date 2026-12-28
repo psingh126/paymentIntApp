@@ -19,7 +19,7 @@ public final class HmacAuthenticationToken extends AbstractAuthenticationToken {
             Collection<? extends GrantedAuthority> authorities) {
         super(authorities);
         this.principal = "Merchant";
-        this.credential = "${STRIPE_API_KEY}";
+        this.credential = "credential";
         setAuthenticated(true);
     }
 
