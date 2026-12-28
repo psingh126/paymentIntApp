@@ -1,7 +1,7 @@
 package com.paymentValidation.paymentInt;
 
 import com.paymentValidation.paymentInt.config.Config;
-import com.paymentValidation.paymentInt.service.impl.HamcSHAImpl;
+import com.paymentValidation.paymentInt.service.impl.HmacSHAImpl;
 import com.paymentValidation.paymentInt.util.JsonUtil;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ class HmacConfigTest {
     @EnableWebSecurity
     @Import(Config.class)
     static class TestConfig {
-        @Bean HamcSHAImpl signer() { return new HamcSHAImpl("test-only"); }
+        @Bean HmacSHAImpl signer() { return new HmacSHAImpl("test-only"); }
         @Bean JsonUtil jsonUtil() { return new JsonUtil(new JsonMapper()); }
     }
 
@@ -44,7 +44,7 @@ class HmacConfigTest {
             var mvc = MockMvcBuilders.standaloneSetup(new Echo())
                     .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
             String body = "{ \"user\":null, \"payment\":null }";
-            String signature = context.getBean(HamcSHAImpl.class)
+            String signature = context.getBean(HmacSHAImpl.class)
                     .generateHmacSHA("{\"payment\":null,\"user\":null}");
             for (String path : new String[]{"/v1/payments/create", "/v1/payments/validate"}) {
                 mvc.perform(post(path).contentType("application/json")

@@ -1,6 +1,7 @@
 package com.paymentValidation.paymentInt.helper;
 
 import com.paymentValidation.paymentInt.client.StripeProviderClient;
+import com.paymentValidation.paymentInt.constants.ErrorCodeEnum;
 import com.paymentValidation.paymentInt.exception.ValidationException;
 import com.paymentValidation.paymentInt.http.HttpServiceEngine;
 import com.paymentValidation.paymentInt.pojo.PaymentRequest;
@@ -9,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import com.paymentValidation.paymentInt.util.JsonUtil;
+import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
@@ -21,7 +24,7 @@ class StripeProviderHelperTest {
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final StripeProviderHelper helper = new StripeProviderHelper(
-            new StripeProviderClient(new HttpServiceEngine(builder)), new JsonMapper());
+            new StripeProviderClient(new HttpServiceEngine(builder)), new JsonUtil(new JsonMapper()));
     private final PaymentRequest request = new PaymentRequest();
 
     StripeProviderHelperTest() {
@@ -72,5 +75,57 @@ class StripeProviderHelperTest {
         server.expect(requestTo(helper.getUrl())).andRespond(withServerError().body("unexpected"));
         var error = assertThrows(ValidationException.class, () -> helper.createCheckoutSession(request));
         assertEquals(HttpStatus.BAD_GATEWAY, error.getHttpStatus());
+    }
+
+    @Test
+    void rejectsMissingHostUrl() {
+        var response = ResponseEntity.ok("""
+                {"providerReference":"cs_1"}
+                """);
+        var error = assertThrows(ValidationException.class, () -> helper.processHttpResponse(response));
+        assertEquals(HttpStatus.BAD_GATEWAY, error.getHttpStatus());
+        assertEquals("10013", error.getErrorCode());
+    }
+
+    @Test
+    void acceptsStripeSessionIdAndUrl() {
+        var response = ResponseEntity.ok("""
+                {"id":"cs_123","url":"https://example.test/checkout"}
+                """);
+        var session = helper.processHttpResponse(response);
+        assertEquals("cs_123", session.getProviderReference());
+        assertEquals("https://example.test/checkout", session.getHostUrl());
+    }
+
+    @Test
+    void preservesNestedStripeError() {
+        var response = ResponseEntity.badRequest().body("""
+                {"error":{"code":"invalid_amount","message":"Invalid amount","type":"invalid_request_error"}}
+                """);
+        var error = assertThrows(ValidationException.class, () -> helper.processHttpResponse(response));
+        assertEquals("invalid_amount", error.getErrorCode());
+        assertEquals("Invalid amount", error.getErrorMessage());
+    }
+
+    @Test
+    void preservesMessageWithoutCode() {
+        var response = ResponseEntity.badRequest().body("""
+                {"error":{"message":"Missing currency"}}
+                """);
+        var error = assertThrows(ValidationException.class, () -> helper.processHttpResponse(response));
+        assertEquals("Missing currency", error.getErrorMessage());
+        assertEquals(HttpStatus.BAD_REQUEST, error.getHttpStatus());
+        assertEquals(ErrorCodeEnum.INVALID_CHECKOUT_SESSION_RESPONSE.getErrorCode(), error.getErrorCode());
+    }
+
+    @Test
+    void usesFallbackForBlankMessage() {
+        var response = ResponseEntity.internalServerError().body("""
+                {"errorCode":"provider_error","errorMessage":"  "}
+                """);
+        var error = assertThrows(ValidationException.class, () -> helper.processHttpResponse(response));
+        assertEquals("provider_error", error.getErrorCode());
+        assertEquals(ErrorCodeEnum.INVALID_CHECKOUT_SESSION_RESPONSE.getErrorMessage(), error.getErrorMessage());
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, error.getHttpStatus());
     }
 }

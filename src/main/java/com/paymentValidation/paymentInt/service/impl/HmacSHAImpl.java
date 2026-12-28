@@ -12,12 +12,12 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
-public class HamcSHAImpl implements HmacSHAService {
+public class HmacSHAImpl implements HmacSHAService {
 
     private static final String HMAC_SHA_ALGORITHM = "HmacSHA256";
     private final byte[] secretKey;
 
-    public HamcSHAImpl(@Value("${SECRET_KEY}") String secret) {
+    public HmacSHAImpl(@Value("${SECRET_KEY}") String secret) {
         if (secret.isBlank()) {
             throw new IllegalArgumentException("SECRET_KEY must not be blank");
         }

@@ -1,7 +1,10 @@
 package com.paymentValidation.paymentInt.service.impl;
 
 import org.springframework.stereotype.Service;
+
+import com.paymentValidation.paymentInt.client.StripeProviderClient;
 import com.paymentValidation.paymentInt.constants.ValidatorRuleEnum;
+import com.paymentValidation.paymentInt.helper.StripeProviderHelper;
 
 import java.util.List;
 
@@ -20,6 +23,10 @@ public class PaymentServiceImpl implements PaymentService {
 
 
     private final ApplicationContext applicationContext;
+    private final StripeProviderClient stripeProviderClient;
+    private final StripeProviderHelper stripeProviderHelper;
+    
+    
 
     @Value("${validator.rulelist}")
     private String rulelist;

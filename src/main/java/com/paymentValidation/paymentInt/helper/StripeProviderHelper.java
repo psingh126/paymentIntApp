@@ -1,10 +1,11 @@
 package com.paymentValidation.paymentInt.helper;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.paymentValidation.paymentInt.client.StripeProviderClient;
+import java.util.ArrayList;
+import com.paymentValidation.paymentInt.exception.ValidationException;
+import com.paymentValidation.paymentInt.stripeProvider.ErrorResponse;
+import com.paymentValidation.paymentInt.constants.ErrorCodeEnum;
 import com.paymentValidation.paymentInt.dto.HttpRequest;
-import com.paymentValidation.paymentInt.dto.HttpResponse;
 import com.paymentValidation.paymentInt.pojo.PaymentRequest;
 import com.paymentValidation.paymentInt.stripeProvider.CheckoutSessionReq;
 import com.paymentValidation.paymentInt.stripeProvider.CheckoutSessionRes;
@@ -14,12 +15,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
-import java.util.stream.Collector;
+import org.springframework.http.HttpMethod;
 import java.util.stream.Collectors;
 
 @Data
@@ -29,7 +32,7 @@ import java.util.stream.Collectors;
 public class StripeProviderHelper {
     private final StripeProviderClient stripeProviderClient;
     private final JsonUtil jsonUtil;
-    private final ObjectMapper objectMapper;
+
 
     @Value("${Stripe_URL}")
     private String url;
@@ -48,72 +51,93 @@ public class StripeProviderHelper {
             headers.set("Idempotency-Key", payment.getMerchantTxnRef());
         }
 
-        List<CheckoutSessionReq.LineItem> convertedLineItems = convertLineItems(paymentRequest.getLineItems());
+        List<CheckoutSessionReq.LineItem> convertedLineItems = convertLineItems(payment == null ? null : payment.getLineItems());
         CheckoutSessionReq data = new CheckoutSessionReq();
         data.setLineItems(convertedLineItems);
 
         HttpRequest httpRequest = new HttpRequest();
+        if (payment != null) {
+            data.setSuccessUrl(payment.getSuccessUrl());
+            data.setCancelUrl(payment.getCancelUrl());
+        }
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        httpRequest.setMethod(HttpMethod.POST);
         httpRequest.setHeaders(headers);
-        httpRequest.setBody(jsonUtil.toJson(data));
-
-        log.info("Prepared HTTP request body: {}", httpRequest.getBody());
-        log.info("Prepared HTTP request URL: {}", url);
-
-        HttpRequest httpRequest = new HttpRequest();
-        httpRequest.setHeaders(headers);
-        httpRequest.setBody(jsonUtil.toJson(data));
-
-        log.info("Prepared HTTP request body: {}", httpRequest.getBody());
-        log.info("Prepared HTTP request URL: {}", url);
-
-        String dataJson = jsonUtil.convertObjectToJson(data);
-        log.info("Prepared HTTP request JSON: {}", dataJson);
-        httpRequest.setBody(dataJson);
-        log.info("Final HTTP request body set: {}", httpRequest.getBody());
-        log.info("Final HTTP request URL: {}", url);
-
+        httpRequest.setBody(jsonUtil.convertObjectToJson(data));
+        httpRequest.setUrl(url);
+        log.info("Prepared HTTP request with URL: {} and body: {}", url, httpRequest.getBody());
 
         return httpRequest;
     }
 
-    private List<CheckoutSessionReq.LineItem> convertLineItems(List<PaymentRequest.LineItem> lineItems) {
-        if (lineItems == null) {
+    private List<CheckoutSessionReq.LineItem> convertLineItems(List<PaymentRequest.LineItem> paymentlineItems) {
+       if(paymentlineItems == null || paymentlineItems.isEmpty()) {
             log.info("No line items to convert");
-            return List.of();
+            return new ArrayList<>();
         }
-        if (lineItems.isEmpty()) {
-            log.info("No line items to convert");
-        }
-        return lineItems.stream()
-                .map(item -> {
+    
+        return paymentlineItems.stream()
+                .map(paymentItem -> {
                     CheckoutSessionReq.LineItem lineItem = new CheckoutSessionReq.LineItem();
-                    lineItem.setProductName(item.getProductName());
-                    lineItem.setAmount(item.getAmount());
-                    lineItem.setCurrency(item.getCurrency());
-                    lineItem.setQuantity(item.getQuantity());
+                    lineItem.setProductName(paymentItem.getProductName());
+                    lineItem.setAmount(paymentItem.getUnitAmount());
+                    lineItem.setCurrency(paymentItem.getCurrency());
+                    lineItem.setQuantity(paymentItem.getQuantity());
                     return lineItem;
                 })
                .collect(Collectors.toList());
     }
-    public CheckoutSessionRes processHttpResponse(HttpResponse response) {
-        String responseBody = response.getBody();
-        log.info("Processing HTTP response body: {}", responseBody);
-        try {
-            return objectMapper.readValue(responseBody, CheckoutSessionRes.class);
-        } catch (JsonProcessingException e) {
-            throw new IllegalArgumentException("Invalid checkout session response", e);
-        }
 
-        if (response.getStatusCode() != 200) {
-            throw new IllegalArgumentException("Invalid HTTP response status: " + response.getStatusCode());
-        }
-
-        CheckoutSessionRes checkoutSessionRes = jsonUtil.convertJsonToObject(responseBody, CheckoutSessionRes.class);
-        return checkoutSessionRes;
-
-        
+    public CheckoutSessionRes createCheckoutSession(PaymentRequest paymentRequest) {
+        HttpRequest request = prepareHttpResponse(paymentRequest, new HttpRequest());
+        return processHttpResponse(stripeProviderClient.httpCall(request));
     }
-      
 
+    public CheckoutSessionRes processHttpResponse(ResponseEntity<String> httpResponse) {
+        if (httpResponse == null || !StringUtils.hasText(httpResponse.getBody())) {
+            throw invalidCheckoutResponse();
+        }
+        var status = httpResponse.getStatusCode();
+        String body = httpResponse.getBody();
+        if (status.isError()) {
+            ErrorResponse errorResponse = parseResponse(body, ErrorResponse.class);
+            if (errorResponse == null || (!StringUtils.hasText(errorResponse.getErrorCode())
+                    && !StringUtils.hasText(errorResponse.getErrorMessage()))) {
+                throw invalidCheckoutResponse();
+            }
+            String code = errorResponse.getErrorCode();
+            HttpStatus httpStatus = HttpStatus.resolve(status.value());
+            throw new ValidationException(
+                    StringUtils.hasText(code) ? code : ErrorCodeEnum.INVALID_CHECKOUT_SESSION_RESPONSE.getErrorCode(),
+                    prepareErrorMessage(errorResponse),
+                    httpStatus != null ? httpStatus : HttpStatus.BAD_GATEWAY);
+        }
+        if (!status.is2xxSuccessful()) {
+            throw invalidCheckoutResponse();
+        }
+        CheckoutSessionRes session = parseResponse(body, CheckoutSessionRes.class);
+        if (session == null || !StringUtils.hasText(session.getProviderReference())
+                || !StringUtils.hasText(session.getHostUrl())) {
+            throw invalidCheckoutResponse();
+        }
+        return session;
+    }
 
+    private String prepareErrorMessage(ErrorResponse errorResponse) {
+        String message = errorResponse.getErrorMessage();
+        return StringUtils.hasText(message) ? message : ErrorCodeEnum.INVALID_CHECKOUT_SESSION_RESPONSE.getErrorMessage();
+    }
 
+    private <T> T parseResponse(String body, Class<T> type) {
+        try {
+            return jsonUtil.convertJsonToObject(body, type);
+        } catch (ValidationException ex) {
+            throw invalidCheckoutResponse();
+        }
+    }
+
+    private ValidationException invalidCheckoutResponse() {
+        ErrorCodeEnum error = ErrorCodeEnum.INVALID_CHECKOUT_SESSION_RESPONSE;
+        return new ValidationException(error.getErrorCode(), error.getErrorMessage(), HttpStatus.BAD_GATEWAY);
+    }
+}

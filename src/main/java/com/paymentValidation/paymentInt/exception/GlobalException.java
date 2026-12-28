@@ -25,12 +25,14 @@ public class GlobalException {
     public static class ErrorResponse {
         private final String errorCode;
         private final String message;
+        private HttpStatus httpStatus;
     }
 
     @ExceptionHandler(ValidationException.class)
-    public ResponseEntity<String> handleValidationException(ValidationException ex) {
+    public ResponseEntity<ErrorResponse> handleValidationException(ValidationException ex) {
         log.error("Validation error occurred: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+            new ErrorResponse(ErrorCodeEnum.INVALID_REQUEST_FIELDS.getErrorCode(), ex.getMessage(), HttpStatus.BAD_REQUEST));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -46,7 +48,7 @@ public class GlobalException {
                 .sorted()
                 .collect(Collectors.joining("; "));
         String message = details.isEmpty() ? error.getErrorMessage() : error.getErrorMessage() + " " + details;
-        return ResponseEntity.badRequest().body(new ErrorResponse(error.getErrorCode(), message));
+        return ResponseEntity.badRequest().body(new ErrorResponse(error.getErrorCode(), message, HttpStatus.BAD_REQUEST));
       
     }
 
@@ -65,7 +67,8 @@ public class GlobalException {
             ErrorResponse errorResponse = new ErrorResponse(
                  
                  ErrorCodeEnum.GENERIC_ERROR.getErrorCode(),
-                 ErrorCodeEnum.GENERIC_ERROR.getErrorMessage());
+                 ErrorCodeEnum.GENERIC_ERROR.getErrorMessage(),
+                 HttpStatus.INTERNAL_SERVER_ERROR);
               
                 
                 

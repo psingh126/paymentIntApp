@@ -1,7 +1,6 @@
 package com.paymentValidation.paymentInt.security;
 
 import com.paymentValidation.paymentInt.constants.ErrorCodeEnum;
-import com.paymentValidation.paymentInt.exception.GlobalException.ErrorResponse;
 import com.paymentValidation.paymentInt.exception.ValidationException;
 import com.paymentValidation.paymentInt.util.JsonUtil;
 import jakarta.servlet.FilterChain;
@@ -16,6 +15,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 public final class ExceptionHandlerFilter extends OncePerRequestFilter {
     private final JsonUtil jsonUtil;
@@ -49,12 +49,13 @@ public final class ExceptionHandlerFilter extends OncePerRequestFilter {
         }
     }
 
-    private void writeError(HttpServletResponse response, HttpStatus status, String code,
+    private void writeError(HttpServletResponse response, HttpStatus status, String errorCode,
                             String message) throws IOException {
         response.resetBuffer();
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8);
-        response.getWriter().write(jsonUtil.convertObjectToJson(new ErrorResponse(code, message)));
+        response.getWriter().write(jsonUtil.convertObjectToJson(
+            Map.of("errorCode", errorCode, "message", message)));
     }
 }

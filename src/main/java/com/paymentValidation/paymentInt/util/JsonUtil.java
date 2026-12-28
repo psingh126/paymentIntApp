@@ -64,6 +64,18 @@ public class JsonUtil {
         }
     }
 
+    public <T> T convertJsonToObject(String body, Class<T> clazz) {
+        try {
+            return objectMapper.readValue(body, clazz);
+        } catch (Exception e) {
+            log.error("Failed to convert JSON to object", e);
+            throw new ValidationException(
+                ErrorCodeEnum.EMPTY_REQUEST_BODY.getErrorCode(),
+                    ErrorCodeEnum.EMPTY_REQUEST_BODY.getErrorMessage(),
+                    HttpStatus.BAD_REQUEST);
+        }
+    }
+
 
 
     public String convertObjectToJson(Object body) {
