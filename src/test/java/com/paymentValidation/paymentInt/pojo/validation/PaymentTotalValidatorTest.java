@@ -1,5 +1,6 @@
 package com.paymentValidation.paymentInt.pojo.validation;
 
+import com.paymentValidation.paymentInt.pojo.PaymentRequest;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 
@@ -10,10 +11,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class PaymentTotalValidatorTest {
     @Test
     void reportsMismatchedTotalsOnTotalAmount() {
-        var item = new PaymentReq.LineItem();
+        var item = new PaymentRequest.LineItem();
         item.setQuantity(2);
         item.setUnitAmount(500);
-        var payment = new PaymentReq.Payment();
+        var payment = new PaymentRequest.Payment();
         payment.setLineItems(List.of(item));
 
         try (var factory = Validation.buildDefaultValidatorFactory()) {

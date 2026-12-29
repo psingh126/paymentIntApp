@@ -1,5 +1,6 @@
 package com.paymentValidation.paymentInt.validationValidatorCache;
 
+import com.paymentValidation.paymentInt.entity.ValidatorRuleEntity;
 import com.paymentValidation.paymentInt.repository.ValidationRuleRepo;
 
 import jakarta.annotation.PostConstruct;
@@ -8,20 +9,20 @@ import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
-import java.util.LinkedHashMap;
+
+
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @Slf4j
 public class ValidatorCacheRedis implements ValidatorCache {
 
-    private static final String RULES_KEY = "validator:rules";
-    private static final String PARAMS_PREFIX = "validator:params:";
-
+   
     private final ValidationRuleRepo validationRuleRepo;
     private final RedisTemplate<String, String> redisTemplate;
     private final ListOperations<String, String> listOperations;
@@ -34,56 +35,65 @@ public class ValidatorCacheRedis implements ValidatorCache {
         this.hashOperations = redisTemplate.opsForHash();
     }
 
-    @PostConstruct
-    public void init() {
-        List<String> rules = getValidatorRules();
-        for (String name : rules) {
-            getValidatorParams(name);
-        }
-        log.info("Initialized validator cache for {} rules", rules.size());
+     public List<String> getValidatorRules() { 
+        return listOperations.range("validator-rules", 0, -1);
     }
 
-    @Override
-    public List<String> getValidatorRules() {
-        List<String> rules = listOperations.range(RULES_KEY, 0, -1);
-        return rules == null || rules.isEmpty() ? setValidatorRules() : rules;
+    private void setValidatorRules(List<String> validatorRules) {
+        redisTemplate.delete("validator-rules");
+        
+        if (validatorRules != null && !validatorRules.isEmpty()) {
+            listOperations.rightPushAll("validator-rules", validatorRules);
+        }
     }
 
-    private List<String> setValidatorRules() {
-        List<String> rules = validationRuleRepo.findActiveValidatorNames().stream()
-                .filter(StringUtils::hasText)
-                .distinct()
-                .toList();
-        if (rules.isEmpty()) {
-            return rules;
-        }
-
-        // Concurrent startup must not append the same list twice.
-        String pendingKey = RULES_KEY + ":" + UUID.randomUUID();
-        listOperations.rightPushAll(pendingKey, rules);
-        if (Boolean.FALSE.equals(redisTemplate.renameIfAbsent(pendingKey, RULES_KEY))) {
-            redisTemplate.delete(pendingKey);
-        }
-        return rules;
-    }
-
-    @Override
     public Map<String, String> getValidatorParams(String validatorName) {
-        Map<String, String> params = hashOperations.entries(PARAMS_PREFIX + validatorName);
-        return params == null || params.isEmpty() ? setValidatorParams(validatorName) : params;
+        return hashOperations.entries("validator-params-" + validatorName);
     }
 
-    private Map<String, String> setValidatorParams(String validatorName) {
-        Map<String, String> params = new LinkedHashMap<>();
-        for (var rule : validationRuleRepo.findActiveRulesWithParams(validatorName)) {
-            var param = rule.getParams();
-            if (param != null && StringUtils.hasText(param.getParamName()) && param.getParamValue() != null) {
-                params.put(param.getParamName(), param.getParamValue());
-            }
+    public void setValidatorParams(String validatorName, Map<String, String> paramMap) {
+        redisTemplate.delete("validator-params-" + validatorName);
+        
+        if (paramMap != null && !paramMap.isEmpty()) {
+            hashOperations.putAll("validator-params-" + validatorName, paramMap);
         }
-        if (!params.isEmpty()) {
-            hashOperations.putAll(PARAMS_PREFIX + validatorName, params);
+    }
+
+   
+    @PostConstruct
+    public void initPostConstruct() {
+        log.info("Initializing ValidatorCacheRedis"); 
+        List<String> validatorRules = getValidatorRules();
+        log.info("Validator Rules: {}", validatorRules); 
+
+        // If validator rules have some value, then return. 
+        if (validatorRules != null && !validatorRules.isEmpty()) {
+            log.info("Validator rules already loaded in Redis");
+            return;
         }
-        return params;
+
+        // load rules & params from DB.
+        List<ValidatorRuleEntity> validationRules = validationRuleRepo.findActiveRulesWithParams(null);
+        
+        validatorRules = validationRules.stream()
+                .map(ValidatorRuleEntity::getValidatorName)
+                .toList();
+        log.info("Validator rules loaded from DB: {}", validatorRules);
+
+        setValidatorRules(validatorRules);
+        log.info("Validator rules saved to Redis");
+
+        validationRules.forEach(rule -> {
+            Map<String, String> paramMap = Stream.ofNullable(rule.getParams())
+                    .collect(Collectors.toMap(
+                            param -> param.getParamName(),
+                            param -> param.getParamValue()
+                    ));
+            log.info("Validator params for {}: {}", rule.getValidatorName(), paramMap);
+            setValidatorParams(rule.getValidatorName(), paramMap);
+            log.info("Validator params for {} saved to Redis", rule.getValidatorName());
+        });
+
+        log.info("Validator data loaded from Redis");
     }
 }

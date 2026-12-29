@@ -30,9 +30,10 @@ public class GlobalException {
 
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(ValidationException ex) {
-        log.error("Validation error occurred: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
-            new ErrorResponse(ErrorCodeEnum.INVALID_REQUEST_FIELDS.getErrorCode(), ex.getMessage(), HttpStatus.BAD_REQUEST));
+        log.error("Validation error occurred: {}", ex.getErrorCode());
+        HttpStatus status = ex.getHttpStatus() != null ? ex.getHttpStatus() : HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status).body(
+            new ErrorResponse(ex.getErrorCode(), ex.getErrorMessage(), status));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -56,7 +57,7 @@ public class GlobalException {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<String> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
         log.error("HTTP message not readable: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
+        return ResponseEntity.badRequest().body(ErrorCodeEnum.INVALID_JSON_BODY.getErrorMessage());
     }
 
 

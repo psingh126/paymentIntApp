@@ -6,6 +6,7 @@ import com.paymentValidation.paymentInt.dto.HttpRequest;
 import com.paymentValidation.paymentInt.helper.StripeProviderHelper;
 import com.paymentValidation.paymentInt.pojo.PaymentRequest;
 import com.paymentValidation.paymentInt.pojo.PaymentRes;
+
 import com.paymentValidation.paymentInt.service.interfaces.BusinessValidator;
 import com.paymentValidation.paymentInt.service.interfaces.PaymentService;
 import com.paymentValidation.paymentInt.stripeProvider.CheckoutSessionRes;
@@ -14,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
+
 
 @Slf4j
 @Service
@@ -36,21 +37,20 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public PaymentRes createPayment(PaymentRequest request, String paymentDetails) {
-
+    public PaymentRes createPayment(PaymentRequest paymentDetails) {
+        // Check configuration before duplicate detection records the transaction reference.
+        stripeProviderHelper.requireConfigured();
         validatorCache.getValidatorRules().forEach(rule -> {
             Class<? extends BusinessValidator> validatorClass = ValidatorRuleEnum
                 .getValidatorClassByName(rule);
             BusinessValidator bean = applicationContext.getBean(validatorClass);
-            bean.validatePayment(request);
+            bean.validatePayment(paymentDetails);
 
             log.info("Validated payment with rule: {}", rule);
         });
 
         log.info("Invoking Stripe provider microservice for payment processing");
-        HttpRequest httpRequest = StringUtils.hasText(paymentDetails)
-                ? stripeProviderHelper.prepareHttpRequest(paymentDetails)
-                : stripeProviderHelper.prepareHttpResponse(request, new HttpRequest());
+        HttpRequest httpRequest = stripeProviderHelper.prepareHttpRequest(paymentDetails);
         ResponseEntity<String> stripeResponse = stripeProviderClient.httpCall(httpRequest);
         CheckoutSessionRes checkoutSessionRes = stripeProviderHelper.processHttpResponse(stripeResponse);
 
@@ -60,4 +60,6 @@ public class PaymentServiceImpl implements PaymentService {
         paymentRes.setHostedPageUrl(checkoutSessionRes.getHostUrl());
         return paymentRes;
     }
+
 }
+        

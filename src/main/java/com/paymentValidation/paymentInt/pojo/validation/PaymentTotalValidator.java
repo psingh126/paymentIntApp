@@ -1,7 +1,7 @@
 package com.paymentValidation.paymentInt.pojo.validation;
 
-import com.paymentValidation.paymentInt.pojo.validation.PaymentReq.LineItem;
-import com.paymentValidation.paymentInt.pojo.validation.PaymentReq.Payment;
+import com.paymentValidation.paymentInt.pojo.PaymentRequest.LineItem;
+import com.paymentValidation.paymentInt.pojo.PaymentRequest.Payment;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 

@@ -20,7 +20,9 @@ class GlobalExceptionTest {
         var ex = new ValidationException("10012", "Upstream failure", HttpStatus.BAD_GATEWAY);
         var response = handler.handleValidationException(ex);
         assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
-        assertEquals("Upstream failure", response.getBody());
+        assertEquals("Upstream failure", response.getBody().getMessage());
+        assertEquals("10012", response.getBody().getErrorCode());
+        assertEquals(HttpStatus.BAD_GATEWAY, response.getBody().getHttpStatus());
     }
 
     @Test
@@ -28,7 +30,8 @@ class GlobalExceptionTest {
         var ex = new ValidationException("10010", "Duplicate transaction", null);
         var response = handler.handleValidationException(ex);
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals(ex.getErrorMessage(), response.getBody());
+        assertEquals(ex.getErrorMessage(), response.getBody().getMessage());
+        assertEquals(HttpStatus.BAD_REQUEST, response.getBody().getHttpStatus());
     }
 
     @Test

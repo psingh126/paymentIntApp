@@ -1,48 +1,41 @@
 package com.paymentValidation.paymentInt.config;
 
-import com.paymentValidation.paymentInt.security.ExceptionHandlerFilter;
-import com.paymentValidation.paymentInt.security.HmacFilter;
-import com.paymentValidation.paymentInt.service.interfaces.HmacSHAService;
-import com.paymentValidation.paymentInt.util.JsonUtil;
+import org.springframework.boot.restclient.autoconfigure.RestClientBuilderConfigurer;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.logout.LogoutFilter;
-import org.springframework.security.web.session.DisableEncodeUrlFilter;
+import org.springframework.web.client.RestClient;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 
 @Configuration
 public class Config {
 
-    private final HmacSHAService hmacSHAService;
-    private final JsonUtil jsonUtil;
+    @LoadBalanced
+    @Bean
+    RestClient.Builder restClientBuilder(RestClientBuilderConfigurer configurer) {
+		return configurer.configure(RestClient.builder());
+	}
 
-    public Config(HmacSHAService hmacSHAService, JsonUtil jsonUtil) {
-        this.hmacSHAService = hmacSHAService;
-        this.jsonUtil = jsonUtil;
+     @Bean
+    public RestClient restClient(
+        RestClient.Builder builder) {
+            
+        return builder.build();
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http
-                .securityMatcher("/v1/payments/**")
+	OpenAPI customOpenAPI() {
+		return new OpenAPI()
+				.components(new Components()
+						.addSecuritySchemes("HMAC",
+								new SecurityScheme()
+								.type(SecurityScheme.Type.APIKEY)
+								.in(SecurityScheme.In.HEADER)
+								.name("HMAC-Signature")));
+	}
 
-                .csrf(csrf -> csrf.disable())
 
-                .addFilterBefore(new ExceptionHandlerFilter(jsonUtil),
-                        DisableEncodeUrlFilter.class)
 
-                // hmac authentication
-                .addFilterAfter(new HmacFilter(hmacSHAService, jsonUtil),
-                        LogoutFilter.class)
-
-                .authorizeHttpRequests(authorize -> authorize
-                        .anyRequest().permitAll())
-
-                .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-
-        return http.build();
-    }
 }

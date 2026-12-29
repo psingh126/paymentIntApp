@@ -34,15 +34,28 @@ public class StripeProviderHelper {
     private final JsonUtil jsonUtil;
 
 
-    @Value("${Stripe_URL}")
+    @Value("${stripe.url}")
     private String url;
+
+    public void requireConfigured() {
+        if (!StringUtils.hasText(url)) {
+            log.error("Stripe checkout is unavailable. Configure stripe.url or STRIPE_URL.");
+            ErrorCodeEnum error = ErrorCodeEnum.HTTP_REQUEST_FAILED;
+            throw new ValidationException(error.getErrorCode(), error.getErrorMessage(), HttpStatus.SERVICE_UNAVAILABLE);
+        }
+    }
 
     public HttpRequest prepareHttpRequest(String paymentDetails) {
         PaymentRequest paymentRequest = jsonUtil.convertJsonToObject(paymentDetails, PaymentRequest.class);
+        return prepareHttpRequest(paymentRequest);
+    }
+
+    public HttpRequest prepareHttpRequest(PaymentRequest paymentRequest) {
         return prepareHttpResponse(paymentRequest, new HttpRequest());
     }
 
     public HttpRequest prepareHttpResponse(PaymentRequest paymentRequest, HttpRequest request) {
+        requireConfigured();
         HttpHeaders headers = request.getHeaders();
         if (headers == null) {
             headers = new HttpHeaders();
@@ -94,7 +107,7 @@ public class StripeProviderHelper {
     }
 
     public CheckoutSessionRes createCheckoutSession(PaymentRequest paymentRequest) {
-        HttpRequest request = prepareHttpResponse(paymentRequest, new HttpRequest());
+        HttpRequest request = prepareHttpRequest(paymentRequest);
         return processHttpResponse(stripeProviderClient.httpCall(request));
     }
 

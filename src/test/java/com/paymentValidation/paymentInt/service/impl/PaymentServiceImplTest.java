@@ -10,8 +10,6 @@ import com.paymentValidation.paymentInt.service.impl.validator.DuplicationTxnChe
 import com.paymentValidation.paymentInt.util.JsonUtil;
 import com.paymentValidation.paymentInt.validationValidatorCache.ValidatorCache;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -25,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -42,15 +41,16 @@ class PaymentServiceImplTest {
             context.refresh();
             var service = new PaymentServiceImpl(context, client, helper, cache);
 
-            assertThrows(ValidationException.class, () -> service.createPayment(new PaymentRequest(), null));
+            assertThrows(ValidationException.class, () -> service.createPayment(new PaymentRequest()));
             verify(cache).getValidatorRules();
-            verifyNoInteractions(client, helper);
+            verify(helper).requireConfigured();
+            verifyNoMoreInteractions(helper);
+            verifyNoInteractions(client);
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void mapsCheckoutSessionWithOrWithoutPaymentDetails(boolean includeDetails) {
+    @Test
+    void mapsCheckoutSessionFromPaymentRequest() {
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
         var client = new StripeProviderClient(new HttpServiceEngine(builder));
@@ -74,7 +74,7 @@ class PaymentServiceImplTest {
             when(cache.getValidatorRules()).thenReturn(List.of("DUPLICATION_TXN_CHECK"));
             var service = new PaymentServiceImpl(context, client, helper, cache);
 
-            PaymentRes result = service.createPayment(request, includeDetails ? json.paymentDetails(request) : null);
+            PaymentRes result = service.createPayment(request);
             assertEquals("cs_1", result.getId());
             assertEquals("https://example.test/pay", result.getHostedPageUrl());
             server.verify();
