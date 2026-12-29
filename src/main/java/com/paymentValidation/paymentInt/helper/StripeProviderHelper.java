@@ -37,6 +37,11 @@ public class StripeProviderHelper {
     @Value("${Stripe_URL}")
     private String url;
 
+    public HttpRequest prepareHttpRequest(String paymentDetails) {
+        PaymentRequest paymentRequest = jsonUtil.convertJsonToObject(paymentDetails, PaymentRequest.class);
+        return prepareHttpResponse(paymentRequest, new HttpRequest());
+    }
+
     public HttpRequest prepareHttpResponse(PaymentRequest paymentRequest, HttpRequest request) {
         HttpHeaders headers = request.getHeaders();
         if (headers == null) {

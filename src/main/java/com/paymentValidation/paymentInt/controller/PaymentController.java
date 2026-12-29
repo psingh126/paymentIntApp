@@ -1,6 +1,7 @@
 package com.paymentValidation.paymentInt.controller;
 
 import com.paymentValidation.paymentInt.pojo.PaymentRequest;
+import com.paymentValidation.paymentInt.pojo.PaymentRes;
 import com.paymentValidation.paymentInt.service.interfaces.PaymentService;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,11 +23,11 @@ public class PaymentController {
         }
 
         @PostMapping("/create")
-        public ResponseEntity<String> validatePayment(@RequestBody PaymentRequest paymentRequest) {
+        public ResponseEntity<PaymentRes> validatePayment(@RequestBody PaymentRequest paymentRequest) {
                 log.info("Validating payment");
-                String result = paymentService.createPayment(paymentRequest, null);
-                log.info("Payment validation result: {}", result);
-                return ResponseEntity.ok(result);   
+                PaymentRes result = paymentService.createPayment(paymentRequest, null);
+                log.info("Created payment with id: {}", result.getId());
+                return ResponseEntity.ok(result);
         }
 
 

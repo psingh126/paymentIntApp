@@ -1,14 +1,11 @@
 package com.paymentValidation.paymentInt.service.interfaces;
 
 import com.paymentValidation.paymentInt.pojo.PaymentRequest;
+import com.paymentValidation.paymentInt.pojo.PaymentRes;
 
 
 public interface PaymentService {
 
-    String createPayment(PaymentRequest request, String paymentDetails);
-
-    
-
-
+    PaymentRes createPayment(PaymentRequest request, String paymentDetails);
 
 }
