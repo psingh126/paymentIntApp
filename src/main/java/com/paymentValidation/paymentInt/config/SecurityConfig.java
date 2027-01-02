@@ -31,7 +31,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-                .securityMatcher("/v1/payments/**")
+                .securityMatcher("/v1/payments/**", "/v1/checkout-sessions")
 
                 .csrf(csrf -> csrf.disable())
 

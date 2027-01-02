@@ -1,22 +1,22 @@
 package com.paymentValidation.paymentInt.service.impl;
 
 import com.paymentValidation.paymentInt.client.StripeProviderClient;
+import com.paymentValidation.paymentInt.constants.ErrorCodeEnum;
 import com.paymentValidation.paymentInt.constants.ValidatorRuleEnum;
 import com.paymentValidation.paymentInt.dto.HttpRequest;
+import com.paymentValidation.paymentInt.exception.ValidationException;
 import com.paymentValidation.paymentInt.helper.StripeProviderHelper;
 import com.paymentValidation.paymentInt.pojo.PaymentRequest;
 import com.paymentValidation.paymentInt.pojo.PaymentRes;
-import com.paymentValidation.paymentInt.service.interfaces.BusinessValidator;
 import com.paymentValidation.paymentInt.service.interfaces.PaymentService;
 import com.paymentValidation.paymentInt.stripeProvider.CheckoutSessionRes;
 import com.paymentValidation.paymentInt.validationCache.ValidatorCache;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 
 @Slf4j
@@ -44,19 +44,15 @@ public class PaymentServiceImpl implements PaymentService {
 
         stripeProviderHelper.requireConfigured();
 
-        List<String> validatorRules = validatorCache.getValidatorRules();
-        log.info("Validator rule list from properties rules: {}", validatorRules);
-
-        validatorRules.forEach(rule -> {
-            log.info("Validator rule: {}", rule);
-            Class<? extends BusinessValidator> validatorClass = ValidatorRuleEnum
-                    .getValidatorClassByName(rule);
-
-            BusinessValidator bean = applicationContext.getBean(validatorClass);
-            log.info("Running validator: {} - Bean reference: {}", validatorClass.getSimpleName(), bean);
-
-            bean.validatePayment(paymentDetails);
-        });
+        ValidatorRuleEnum rule = ValidatorRuleEnum.DUPLICATION_TXN_RULE;
+        if (!validatorCache.getValidatorRules().contains(rule.getValidatorName())) {
+            log.error("Required validator {} is not active", rule);
+            ErrorCodeEnum error = ErrorCodeEnum.VALIDATOR_NOT_FOUND;
+            throw new ValidationException(error.getErrorCode(), error.getErrorMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        log.info("Running validator: {}", rule);
+        applicationContext.getBean(rule.getValidatorClass()).validatePayment(paymentDetails);
 
         log.info("All validators passed successfully. Proceeding with payment processing.");
 
@@ -83,4 +79,3 @@ public class PaymentServiceImpl implements PaymentService {
         return paymentRes;
     }
 }
-        

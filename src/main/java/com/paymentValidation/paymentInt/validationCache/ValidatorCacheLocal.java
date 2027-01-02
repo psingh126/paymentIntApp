@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
+import com.paymentValidation.paymentInt.constants.ValidatorRuleEnum;
 import com.paymentValidation.paymentInt.entity.ValidationRuleEntity;
 import com.paymentValidation.paymentInt.repository.ValidationRuleRepo;
 
@@ -30,7 +31,8 @@ public class ValidatorCacheLocal implements ValidatorCache {
     @PostConstruct
     void init() {
         log.info("Initializing ValidatorCache");
-        List<ValidationRuleEntity> validationRules = validationRuleRepo.findActiveRulesWithParams();
+        List<ValidationRuleEntity> validationRules = validationRuleRepo.findActiveRulesWithParams(
+                ValidatorRuleEnum.DUPLICATION_TXN_RULE.getValidatorName());
         
         validatorRules = validationRules.stream()
                 .map(ValidationRuleEntity::getValidatorName)

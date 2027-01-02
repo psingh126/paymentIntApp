@@ -7,18 +7,16 @@ import com.paymentValidation.paymentInt.exception.ValidationException;
 
 public enum ValidatorRuleEnum {
 
-    DUPLICATION_TXN_CHECK("DUPLICATION_TXN_CHECK", DuplicationTxnCheck.class);
+    DUPLICATION_TXN_RULE(DuplicationTxnCheck.class);
 
-    private final String validatorName;
     private final Class<? extends BusinessValidator> validatorClass;
 
-    ValidatorRuleEnum(String validatorName, Class<? extends BusinessValidator> validatorClass) {
-        this.validatorName = validatorName;
+    ValidatorRuleEnum(Class<? extends BusinessValidator> validatorClass) {
         this.validatorClass = validatorClass;
     }
 
     public String getValidatorName() {
-        return validatorName;
+        return name();
     }
 
     public Class<? extends BusinessValidator> getValidatorClass() {
@@ -27,7 +25,7 @@ public enum ValidatorRuleEnum {
 
     public static Class<? extends BusinessValidator> getValidatorClassByName(String validatorName) {
         for (ValidatorRuleEnum rule : ValidatorRuleEnum.values()) {
-            if (rule.validatorName.equals(validatorName)) {
+            if (rule.name().equals(validatorName)) {
                 return rule.validatorClass;
             }
         }

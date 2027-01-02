@@ -2,16 +2,14 @@ package com.paymentValidation.paymentInt.repository;
 
 import com.paymentValidation.paymentInt.entity.ValidationRuleEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
-import java.util.Optional;
 
 
 public interface ValidationRuleRepo extends JpaRepository<ValidationRuleEntity, Long> {
- Optional<ValidationRuleEntity> findByValidatorName(String validatorName);
+
 
         List<ValidationRuleEntity> findAllByIsActiveTrueOrderByPriorityAsc();
 
@@ -41,12 +39,10 @@ public interface ValidationRuleRepo extends JpaRepository<ValidationRuleEntity, 
         List<ValidationRuleEntity> findActiveRulesWithParams();
 
         @Query("""
-                            select vr
-                            from ValidationRuleEntity vr
-                            left join fetch vr.params
-                            where vr.validatorName = :validatorName
-                              and vr.isActive = true
+                        select distinct vr
+                        from ValidationRuleEntity vr
+                        left join fetch vr.params
+                        where vr.isActive = true and vr.validatorName = :validatorName
                         """)
         List<ValidationRuleEntity> findActiveRulesWithParams(@Param("validatorName") String validatorName);
-
 }

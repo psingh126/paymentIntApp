@@ -25,9 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class HmacConfigTest {
     @Configuration
     @EnableWebSecurity
-    @Import(SecurityConfig.class)
+    @Import({SecurityConfig.class, HmacSHAImpl.class})
     static class TestConfig {
-        @Bean HmacSHAImpl signer() { return new HmacSHAImpl(); }
         @Bean JsonUtil jsonUtil() { return new JsonUtil(new JsonMapper()); }
     }
 
@@ -38,20 +37,32 @@ class HmacConfigTest {
     }
 
     @Test
+    void signsCanonicalUtf8PaymentJson() {
+        var signer = new HmacSHAImpl("test-only", new JsonUtil(new JsonMapper()));
+        String body = """
+                {
+                  "user": {"firstName": "José", "email": null},
+                  "payment": {"totalAmount": 500, "currency": "INR"}
+                }
+                """;
+        assertEquals("kwASlNPWKjwmxvLY2pIUmdMcjTHIg7mBAFoU1Yfmj/g=", signer.generateHmacSignature(body));
+    }
+
+    @Test
     void authenticatesOnlySignedPaymentsAndPreservesBody() throws Exception {
         try (var context = new AnnotationConfigWebApplicationContext()) {
             context.setServletContext(new MockServletContext());
-            TestPropertySourceUtils.addInlinedPropertiesToEnvironment(context, "SECRET_KEY=test-only");
+            TestPropertySourceUtils.addInlinedPropertiesToEnvironment(context, "secret-key=test-only");
             context.register(TestConfig.class);
             context.refresh();
             var mvc = MockMvcBuilders.standaloneSetup(new Echo())
                     .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
             String body = "{ \"user\":null, \"payment\":null }";
             // Canonicalization strips null fields, so the signed payload is "{}".
-            String signature = context.getBean(HmacSHAImpl.class).generateSignature("{}");
+            String signature = context.getBean(HmacSHAImpl.class).generateHmacSignature(body);
             // Base64 of the raw 32-byte HMAC-SHA256 digest (44 chars) for the test key.
             assertEquals("co1S31FuqZak1+fZV/iPhQZu0xRkebFh/dQRYuhBHns=", signature);
-            for (String path : new String[]{"/v1/payments/create", "/v1/payments/validate"}) {
+            for (String path : new String[]{"/v1/payments/create", "/v1/payments/validate", "/v1/checkout-sessions"}) {
                 mvc.perform(post(path).contentType("application/json")
                         .header("HMAC-Signature", signature).content(body))
                         .andExpect(status().isOk()).andExpect(content().string(body));

@@ -15,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import com.paymentValidation.paymentInt.service.interfaces.StripeWebhookService;
 
 
-@RequestMapping("/webhook/stripe")
+@RequestMapping("/webhook")
 @RestController
 @Slf4j
 @RequiredArgsConstructor
@@ -26,7 +26,7 @@ public class StripeWebhookController {
 
  
 
-  @PostMapping
+  @PostMapping("/stripe")
     public String handleWebhook(@RequestBody String requestBody, @RequestHeader("Stripe-Signature") String stripeSignature) {
         log.info("StripeWebhookController: Payload length: {}", requestBody.length());
         return stripeWebhookService.handleWebhook(requestBody, stripeSignature);

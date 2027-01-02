@@ -3,13 +3,14 @@ package com.paymentValidation.paymentInt.service.impl;
 import com.paymentValidation.paymentInt.constants.ErrorCodeEnum;
 import com.paymentValidation.paymentInt.exception.ValidationException;
 import com.paymentValidation.paymentInt.service.interfaces.HmacSHAService;
+import com.paymentValidation.paymentInt.util.JsonUtil;
 import com.paymentValidation.paymentInt.constants.Constant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -22,31 +23,32 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class HmacSHAImpl implements HmacSHAService {
 
-    @Value("${HMAC_SECRET_KEY}")
-    public String secretKey;
+    private final String secretKey;
+    private final JsonUtil jsonUtil;
 
+    public HmacSHAImpl(@Value("${secret-key}") String secretKey, JsonUtil jsonUtil) {
+        this.secretKey = secretKey;
+        this.jsonUtil = jsonUtil;
+    }
+
+    @Override
+    public String generateHmacSignature(String requestBody) {
+        return generateSignature(jsonUtil.formattedJson(requestBody));
+    }
 
     @Override
     public String generateSignature(String jsonInput) {
-        log.info("Generating HMAC-SHA256 signature for input: {}",
-                jsonInput);
-
         try {
-            // Create a SecretKeySpec object from the secret key
             SecretKeySpec keySpec = new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), Constant.HmacSHA256);
 
-            // Initialize the HMAC-SHA256 Mac instance
             Mac mac = Mac.getInstance(Constant.HmacSHA256);
             mac.init(keySpec);
 
-            // Compute the HMAC-SHA256 signature
             byte[] signatureBytes = mac.doFinal(jsonInput.getBytes(StandardCharsets.UTF_8));
 
-            // Encode the signature in Base64
-            String hmacSignature = Base64.getEncoder().encodeToString(signatureBytes);
-            log.info("Generated HMAC-SHA256 signature: {}", hmacSignature);
-
-            return hmacSignature;
+            // Base64 of the raw 32-byte HMAC-SHA256 digest -> 44 characters.
+            // Never log the signature (even at DEBUG on success) or the payload.
+            return Base64.getEncoder().encodeToString(signatureBytes);
 
         } catch (Exception e) {
             log.error("Error generating HMAC-SHA256 signature", e);
@@ -57,12 +59,8 @@ public class HmacSHAImpl implements HmacSHAService {
         }
     }
 
-    
-
     @Override
     public void verifySignature(String jsonInput, String incomingHmacSignature) {
-           log.info("Verifying HMAC-SHA256 signature for input: {}", jsonInput);
-
         if (incomingHmacSignature == null || incomingHmacSignature.isBlank()) {
             log.error("Incoming HMAC signature is null or empty");
             throw new ValidationException(
@@ -70,25 +68,26 @@ public class HmacSHAImpl implements HmacSHAService {
                     ErrorCodeEnum.MISSING_HMAC_SIGNATURE.getErrorMessage(),
                     HttpStatus.UNAUTHORIZED);
         }
-        
+
         try {
-
-            // Generate the expected signature using the same algorithm
             String expectedSignature = generateSignature(jsonInput);
-            
-            // Compare with incoming signature
-            boolean isValid = expectedSignature.equals(incomingHmacSignature);
-            log.info("Signature verification result: {}", isValid);
 
-            if (!isValid) { 
-                log.error("HMAC signature mismatch. Expected: {}, Incoming: {}", expectedSignature, incomingHmacSignature);
+            // Constant-time comparison to avoid timing attacks.
+            boolean isValid = MessageDigest.isEqual(
+                    expectedSignature.getBytes(StandardCharsets.UTF_8),
+                    incomingHmacSignature.getBytes(StandardCharsets.UTF_8));
+
+            if (!isValid) {
+                log.info("HMAC signature verification failed");
+                log.debug("Expected HMAC signature: {}", expectedSignature);
+                log.debug("Incoming HMAC signature: {}", incomingHmacSignature);
                 throw new ValidationException(
                         ErrorCodeEnum.HMAC_SIGNATURE_MISMATCH.getErrorCode(),
                         ErrorCodeEnum.HMAC_SIGNATURE_MISMATCH.getErrorMessage(),
                         HttpStatus.UNAUTHORIZED);
             }
-            
-            log.info("HMAC signature verification successful.");
+
+            log.info("HMAC signature verification succeeded");
         } catch (ValidationException e) {
             throw e;
         } catch (Exception e) {
@@ -99,8 +98,4 @@ public class HmacSHAImpl implements HmacSHAService {
                     HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
-    
-    }
-    
-
-
+}

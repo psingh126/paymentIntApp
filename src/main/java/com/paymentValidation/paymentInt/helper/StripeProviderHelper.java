@@ -2,8 +2,10 @@ package com.paymentValidation.paymentInt.helper;
 
 import com.paymentValidation.paymentInt.client.StripeProviderClient;
 import com.paymentValidation.paymentInt.constants.ErrorCodeEnum;
+import com.paymentValidation.paymentInt.dto.HttpReq;
 import com.paymentValidation.paymentInt.dto.HttpRequest;
 import com.paymentValidation.paymentInt.exception.ValidationException;
+import com.paymentValidation.paymentInt.pojo.CheckoutSessionRequest;
 import com.paymentValidation.paymentInt.pojo.PaymentRequest;
 import com.paymentValidation.paymentInt.stripeProvider.CheckoutSessionRes;
 import com.paymentValidation.paymentInt.stripeProvider.ErrorResponse;
@@ -66,29 +68,38 @@ public class StripeProviderHelper {
      * prepare -> send -> parse.
      */
     public CheckoutSessionRes createCheckoutSession(PaymentRequest request) {
-        HttpRequest httpRequest = prepareHttpRequest(request);
-        ResponseEntity<String> httpResponse = stripeProviderClient.makeHttpCall(httpRequest);
-        return processHttpResponse(httpResponse);
+        return processHttpResponse(stripeProviderClient.makeHttpCall(prepareHttpRequest(request)));
+    }
+
+    public CheckoutSessionRes createCheckoutSession(CheckoutSessionRequest request) {
+        return processHttpResponse(stripeProviderClient.makeHttpCall(prepareHttpRequest(request).toHttpRequest()));
+    }
+
+    public HttpReq prepareHttpRequest(CheckoutSessionRequest request) {
+        return prepareCheckoutRequest(request.getSuccessUrl(), request.getCancelUrl(), request.getLineItems(), null);
     }
 
     public HttpRequest prepareHttpRequest(PaymentRequest request) {
-        requireConfigured();
         PaymentRequest.Payment payment = request.getPayment();
+        return prepareCheckoutRequest(payment.getSuccessUrl(), payment.getCancelUrl(),
+                payment.getLineItems(), payment.getMerchantTxnRef()).toHttpRequest();
+    }
+
+    private HttpReq prepareCheckoutRequest(String successUrl, String cancelUrl,
+            List<? extends PaymentRequest.LineItem> items, String merchantTxnRef) {
+        requireConfigured();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(stripeSecretKey);
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-        headers.set("Idempotency-Key", payment.getMerchantTxnRef());
+        if (StringUtils.hasText(merchantTxnRef)) {
+            headers.set("Idempotency-Key", merchantTxnRef);
+        }
 
-        return new HttpRequest(checkoutForm(payment), HttpMethod.POST, url, headers);
-    }
-
-    private MultiValueMap<String, String> checkoutForm(PaymentRequest.Payment payment) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("mode", "payment");
-        form.add("success_url", payment.getSuccessUrl());
-        form.add("cancel_url", payment.getCancelUrl());
+        form.add("success_url", successUrl);
+        form.add("cancel_url", cancelUrl);
 
-        List<PaymentRequest.LineItem> items = payment.getLineItems();
         for (int i = 0; i < items.size(); i++) {
             PaymentRequest.LineItem item = items.get(i);
             String prefix = "line_items[" + i + "]";
@@ -97,7 +108,12 @@ public class StripeProviderHelper {
             form.add(prefix + "[price_data][unit_amount]", item.getUnitAmount().toString());
             form.add(prefix + "[price_data][product_data][name]", item.getProductName());
         }
-        return form;
+        HttpReq checkout = new HttpReq();
+        checkout.setMethod(HttpMethod.POST);
+        checkout.setUrl(url);
+        checkout.setHeaders(headers);
+        checkout.setReqBody(form);
+        return checkout;
     }
 
     public CheckoutSessionRes processHttpResponse(ResponseEntity<String> httpResponse) {
