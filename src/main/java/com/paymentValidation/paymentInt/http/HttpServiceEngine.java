@@ -3,14 +3,12 @@ package com.paymentValidation.paymentInt.http;
 import com.paymentValidation.paymentInt.constants.ErrorCodeEnum;
 import com.paymentValidation.paymentInt.dto.HttpRequest;
 import com.paymentValidation.paymentInt.exception.ValidationException;
+
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -19,55 +17,90 @@ import java.net.URI;
 @Slf4j
 @Component
 public class HttpServiceEngine {
-    private final RestClient restClient;
+    public final RestClient restClient;
 
-    public HttpServiceEngine(RestClient.Builder builder) {
-        this.restClient = builder.build();
+    public HttpServiceEngine(RestClient.Builder restClientBuilder) {
+        this.restClient = restClientBuilder.build();
     }
 
-    public ResponseEntity<String> executeRequest(HttpRequest request) {
-        if (request == null || request.getMethod() == null || request.getUrl() == null) {
-            throw invalidRequest();
-        }
+    /**
+     * Validates the request and forwards it to the configured endpoint. Returns the raw
+     * upstream response for both success and 4xx/5xx statuses so callers can decide how
+     * to interpret provider errors.
+     */
+    public ResponseEntity<String> executeRequest(HttpRequest httpRequest) {
+        validate(httpRequest);
 
         try {
-            URI uri = URI.create(request.getUrl());
-            if (uri.getHost() == null || !("http".equalsIgnoreCase(uri.getScheme())
-                    || "https".equalsIgnoreCase(uri.getScheme()))) {
-                throw invalidRequest();
+            RestClient.RequestBodySpec requestSpec = restClient.method(httpRequest.getMethod())
+                    .uri(URI.create(httpRequest.getUrl().trim()));
+
+            if (httpRequest.getHeaders() != null) {
+                requestSpec.headers(headers -> headers.addAll(httpRequest.getHeaders()));
             }
 
-            var outgoing = restClient.method(request.getMethod()).uri(uri);
-            if (request.getHeaders() != null) {
-                outgoing.headers(headers -> headers.addAll(request.getHeaders()));
-            }
-            if (request.getBody() != null) {
-                outgoing.body(request.getBody());
-            }
-            return outgoing.retrieve().toEntity(String.class);
-        } catch (HttpClientErrorException | HttpServerErrorException ex) {
-            return errorResponse(ex.getStatusCode(), ex.getResponseHeaders(), ex.getResponseBodyAsString());
-        } catch (IllegalArgumentException ex) {
-            throw invalidRequest();
-        } catch (RestClientException ex) {
-            ErrorCodeEnum error = ErrorCodeEnum.HTTP_REQUEST_FAILED;
-            throw new ValidationException(error.getErrorCode(), error.getErrorMessage(), HttpStatus.BAD_GATEWAY);
+            RestClient.ResponseSpec responseSpec = httpRequest.getBody() != null
+                    ? requestSpec.body(httpRequest.getBody()).retrieve()
+                    : requestSpec.retrieve();
+
+            ResponseEntity<String> httpResponse = responseSpec
+                    .onStatus(response -> false) // do not throw on 4xx/5xx
+                    .toEntity(String.class);
+
+            log.info("HttpServiceEngine: HTTP call completed with httpResponse: {}", httpResponse);
+            return httpResponse;
+        } catch (HttpStatusCodeException e) {
+            log.error("HttpServiceEngine: Upstream returned error status {}", e.getStatusCode());
+            String responseBody = e.getResponseBodyAsString();
+            return new ResponseEntity<>(
+                    responseBody != null && !responseBody.isEmpty() ? responseBody : null,
+                    e.getResponseHeaders(),
+                    e.getStatusCode());
+        } catch (RestClientException e) {
+            log.error("HttpServiceEngine: Transport failure during HTTP call", e);
+            throw new ValidationException(
+                    ErrorCodeEnum.HTTP_REQUEST_FAILED.getErrorCode(),
+                    ErrorCodeEnum.HTTP_REQUEST_FAILED.getErrorMessage(),
+                    HttpStatus.BAD_GATEWAY);
+        } catch (Exception e) {
+            log.error("HttpServiceEngine: Exception occurred during HTTP call", e);
+            throw new ValidationException(
+                    ErrorCodeEnum.HTTP_SERVICE_ERROR.getErrorCode(),
+                    ErrorCodeEnum.HTTP_SERVICE_ERROR.getErrorMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
-    private ResponseEntity<String> errorResponse(HttpStatusCode status, HttpHeaders headers, String body) {
-        if (status.isSameCodeAs(HttpStatus.SERVICE_UNAVAILABLE) || status.isSameCodeAs(HttpStatus.GATEWAY_TIMEOUT)) {
-            log.warn("Upstream service unavailable or timed out with HTTP status {}", status.value());
+    private void validate(HttpRequest httpRequest) {
+        if (httpRequest == null
+                || httpRequest.getMethod() == null
+                || httpRequest.getUrl() == null
+                || httpRequest.getUrl().isBlank()) {
+            throw new ValidationException(
+                    ErrorCodeEnum.INVALID_HTTP_REQUEST.getErrorCode(),
+                    ErrorCodeEnum.INVALID_HTTP_REQUEST.getErrorMessage(),
+                    HttpStatus.BAD_REQUEST);
         }
-        var response = ResponseEntity.status(status);
-        if (headers != null) {
-            response.headers(headers);
+
+        String url = httpRequest.getUrl().trim();
+        URI uri;
+        try {
+            uri = URI.create(url);
+        } catch (IllegalArgumentException e) {
+            throw invalidRequest();
         }
-        return body.isEmpty() ? response.build() : response.body(body);
+        String scheme = uri.getScheme();
+        if (scheme == null
+                || uri.getHost() == null
+                || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
+            throw invalidRequest();
+        }
     }
 
     private ValidationException invalidRequest() {
-        ErrorCodeEnum error = ErrorCodeEnum.INVALID_HTTP_REQUEST;
-        return new ValidationException(error.getErrorCode(), error.getErrorMessage(), HttpStatus.BAD_REQUEST);
+        return new ValidationException(
+                ErrorCodeEnum.INVALID_HTTP_REQUEST.getErrorCode(),
+                ErrorCodeEnum.INVALID_HTTP_REQUEST.getErrorMessage(),
+                HttpStatus.BAD_REQUEST);
     }
 }

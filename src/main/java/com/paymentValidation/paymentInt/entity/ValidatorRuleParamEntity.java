@@ -16,17 +16,17 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 @Entity
-@Table(name = "validator_rule_param", schema = "validations", catalog = "validations")
+@Table(name = "validation_rule_params")
 public class ValidatorRuleParamEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "param_name", nullable = false, length = 100)
+    @Column(name = "param_name", nullable = false, length = 200)
     private String paramName;
 
-    @Column(name = "param_value", nullable = false, length = 255)
+    @Column(name = "param_value", nullable = false, length = 200)
     private String paramValue;
 
     @CreationTimestamp

@@ -8,55 +8,78 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 
-import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
-import tools.jackson.core.JacksonException;
-
+import java.io.BufferedReader;
 import java.io.IOException;
-import java.util.List;
+import java.util.Collections;
+
 
 
 @Slf4j
-public final class HmacFilter extends OncePerRequestFilter {
-    private static final String SIGNATURE_HEADER = "Hmac-Signature";
-    private final HmacSHAService hmacService;
+public class HmacFilter extends OncePerRequestFilter {
+   
+    private final HmacSHAService hmacSHAService;
     private final JsonUtil jsonUtil;
 
-    public HmacFilter(HmacSHAService hmacService, JsonUtil jsonUtil) {
-        this.hmacService = hmacService;
+    public HmacFilter(HmacSHAService hmacSHAService, 
+        JsonUtil jsonUtil) {
+        this.hmacSHAService = hmacSHAService;
         this.jsonUtil = jsonUtil;
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-                                    FilterChain chain) throws IOException, ServletException {
-        String signature = request.getHeader(SIGNATURE_HEADER);
-        if (signature == null || signature.isBlank()) {
-            log.warn("Payment authentication rejected because {} is missing or blank", SIGNATURE_HEADER);
-            throw new BadCredentialsException("Missing payment signature");
+    protected void doFilterInternal(HttpServletRequest jsonInput,
+            HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
+        log.info("HmacFilter: doFilterInternal called for request to {}", jsonInput.getRequestURI());
+
+        WrappedRequest wrappedRequest = new WrappedRequest(jsonInput);
+
+        log.info("HmacFilter: Processing request to {}", wrappedRequest.getRequestURI());
+
+        String incomingHmacSignature = wrappedRequest.getHeader("HMAC-Signature");
+        if (incomingHmacSignature != null) {
+            incomingHmacSignature = incomingHmacSignature.trim();
         }
 
-        WrappedRequest wrapped;
-        String canonical;
-        try {
-            wrapped = new WrappedRequest(request);
-            canonical = jsonUtil.canonicalPaymentJson(wrapped.getBody());
-        } catch (WrappedRequest.BodyTooLargeException ex) {
-            response.sendError(413);
-            return;
-        } catch (JacksonException | IllegalArgumentException ex) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
-            return;
+        StringBuilder requestBody = new StringBuilder();
+        BufferedReader reader = wrappedRequest.getReader();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            requestBody.append(line);
         }
+        reader.close();
 
-        if (!hmacService.verifyHmacSHA(canonical, signature)) {
-            throw new BadCredentialsException("Invalid payment signature");
-        }
+        String reqAsJson = jsonUtil.formattedJson(requestBody.toString());
 
-        var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(new HmacAuthenticationToken("payment-client", null, List.of()));
-        SecurityContextHolder.setContext(context);
-        chain.doFilter(wrapped, response);
+        hmacSHAService.verifySignature(
+                reqAsJson,
+                incomingHmacSignature);
+
+        log.info("HMAC signature validation successful for request to {}", wrappedRequest.getRequestURI());
+
+        setAuthenticationInSecurityContext(wrappedRequest, incomingHmacSignature);
+
+        filterChain.doFilter(wrappedRequest, response);
     }
+
+    private void setAuthenticationInSecurityContext(
+            HttpServletRequest jsonInput, String incomingHmacSignature) {
+
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+
+        HmacAuthenticationToken authentication = new HmacAuthenticationToken(
+                "MERCHANT",
+                null,
+                Collections.emptyList());
+        authentication.setDetails(incomingHmacSignature);
+
+        context.setAuthentication(authentication);
+
+        SecurityContextHolder.setContext(context);
+        log.info("HmacFilter: Set authentication in SecurityContext for request to {}", jsonInput.getRequestURI());
+    }
+
 }

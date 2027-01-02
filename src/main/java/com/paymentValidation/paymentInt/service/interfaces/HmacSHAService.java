@@ -2,8 +2,8 @@ package com.paymentValidation.paymentInt.service.interfaces;
 
 public interface HmacSHAService {
 
-    String generateHmacSHA(String data);
+    String generateSignature(String jsonInput);
 
-    boolean verifyHmacSHA(String jsonInput, String hmac);
+    void verifySignature(String jsonInput, String incomingHmacSignature);
 
 }

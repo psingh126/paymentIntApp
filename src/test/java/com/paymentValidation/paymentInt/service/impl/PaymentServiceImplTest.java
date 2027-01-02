@@ -8,7 +8,8 @@ import com.paymentValidation.paymentInt.pojo.PaymentRequest;
 import com.paymentValidation.paymentInt.pojo.PaymentRes;
 import com.paymentValidation.paymentInt.service.impl.validator.DuplicationTxnCheck;
 import com.paymentValidation.paymentInt.util.JsonUtil;
-import com.paymentValidation.paymentInt.validationValidatorCache.ValidatorCache;
+import com.paymentValidation.paymentInt.validationCache.ValidatorCache;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.http.MediaType;
@@ -55,7 +56,7 @@ class PaymentServiceImplTest {
         var server = MockRestServiceServer.bindTo(builder).build();
         var client = new StripeProviderClient(new HttpServiceEngine(builder));
         var json = new JsonUtil(new JsonMapper());
-        var helper = new StripeProviderHelper(client, json);
+        var helper = new StripeProviderHelper(client, json, "test-key");
         helper.setUrl("https://example.test/session");
         server.expect(requestTo(helper.getUrl()))
                 .andExpect(header("Idempotency-Key", "txn1"))
@@ -66,6 +67,14 @@ class PaymentServiceImplTest {
         var request = new PaymentRequest();
         var payment = new PaymentRequest.Payment();
         payment.setMerchantTxnRef("txn1");
+        payment.setSuccessUrl("https://example.test/success");
+        payment.setCancelUrl("https://example.test/cancel");
+        var item = new PaymentRequest.LineItem();
+        item.setQuantity(1);
+        item.setProductName("Book");
+        item.setCurrency("USD");
+        item.setUnitAmount(100);
+        payment.setLineItems(List.of(item));
         request.setPayment(payment);
         try (var context = new GenericApplicationContext()) {
             context.registerBean(DuplicationTxnCheck.class);

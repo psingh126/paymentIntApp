@@ -5,6 +5,7 @@ import com.paymentValidation.paymentInt.pojo.PaymentRes;
 
 import com.paymentValidation.paymentInt.service.interfaces.PaymentService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 @RequestMapping("/v1/payments")
+//@SecurityRequirement(name = "HMAC")
 @RestController
 @Slf4j  
 public class PaymentController {
@@ -27,7 +29,7 @@ public class PaymentController {
         this.paymentServiceRef = paymentService;
     }
 
-    @PostMapping
+    @PostMapping("/create")
     public PaymentRes createPayment(@Valid @RequestBody PaymentRequest paymentDetails) {
 
         
@@ -40,14 +42,14 @@ public class PaymentController {
         return response;
     }
 
-    @GetMapping("/{id}")
-    public String getPayment(@PathVariable("id") String paymentId) {
-        log.info("Received request to get payment with ID: {}", paymentId);
+//     @GetMapping("/{id}")
+//     public String getPayment(@PathVariable("id") String paymentId) {
+//         log.info("Received request to get payment with ID: {}", paymentId);
 
-        // Implement the logic to retrieve the payment details by ID
-        String response = "Payment details for ID: " + paymentId;
+//         // Implement the logic to retrieve the payment details by ID
+//         String response = "Payment details for ID: " + paymentId;
 
-        log.info("Payment response: {}", response);
-        return response;
-}
+//         log.info("Payment response: {}", response);
+//         return response;
+// }
 }

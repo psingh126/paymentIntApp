@@ -1,4 +1,4 @@
-package com.paymentValidation.paymentInt.validationValidatorCache;
+package com.paymentValidation.paymentInt.validationCache;
 
 import java.util.List;
 import java.util.Map;

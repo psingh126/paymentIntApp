@@ -19,7 +19,10 @@ public enum ErrorCodeEnum {
     INVALID_HTTP_REQUEST("10011", "A valid HTTP request with a method and an HTTP or HTTPS URL is required."),
     HTTP_REQUEST_FAILED("10012", "Unable to obtain a response from the upstream service."), 
     INVALID_CHECKOUT_SESSION_RESPONSE("10013", "Invalid checkout session response."),
-    INVALID_REQUEST_FIELDS("10014", "Invalid request fields.");
+    INVALID_REQUEST_FIELDS("10014", "Invalid request fields."),
+    HTTP_SERVICE_ERROR("10015", "HTTP service error."),
+    INVALID_CREATE_SESSION_RESPONSE("10016", "Invalid create session response."),
+    STRIPE_INVALID_SIGNATURE("10017", "Invalid Stripe webhook signature.");
 
     private final String errorCode;
     private final String errorMessage;

@@ -18,8 +18,8 @@ public final class HmacAuthenticationToken extends AbstractAuthenticationToken {
             String credential,
             Collection<? extends GrantedAuthority> authorities) {
         super(authorities);
-        this.principal = "Merchant";
-        this.credential = "credential";
+        this.principal = principal;
+        this.credential = credential;
         setAuthenticated(true);
     }
 

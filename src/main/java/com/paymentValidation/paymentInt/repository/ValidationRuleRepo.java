@@ -1,6 +1,6 @@
 package com.paymentValidation.paymentInt.repository;
 
-import com.paymentValidation.paymentInt.entity.ValidatorRuleEntity;
+import com.paymentValidation.paymentInt.entity.ValidationRuleEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -10,30 +10,43 @@ import java.util.List;
 import java.util.Optional;
 
 
-public interface ValidationRuleRepo extends JpaRepository<ValidatorRuleEntity, Long> {
+public interface ValidationRuleRepo extends JpaRepository<ValidationRuleEntity, Long> {
+ Optional<ValidationRuleEntity> findByValidatorName(String validatorName);
 
-    // A validator may have multiple parameter rows. Return the first rule in ID order.
-    @Query("""
-            select r from ValidatorRuleEntity r
-            where r.id = (select min(v.id) from ValidatorRuleEntity v where v.validatorName = :validatorName)
-            """)
-    Optional<ValidatorRuleEntity> findByValidatorName(@Param("validatorName") String validatorName);
+        List<ValidationRuleEntity> findAllByIsActiveTrueOrderByPriorityAsc();
 
-    @Override
-    @Query("select r from ValidatorRuleEntity r order by r.id")
-    List<ValidatorRuleEntity> findAll();
+        @Query("""
+                        SELECT v.validatorName
+                        FROM ValidationRuleEntity v
+                        WHERE v.isActive = true
+                        ORDER BY v.priority ASC
+                        """)
+        List<String> findAllActiveValidatorNames();
 
-    @Query("""
-            select r.validatorName from ValidatorRuleEntity r
-            where r.isActive = true and r.validatorName is not null
-            order by r.id
-            """)
-    List<String> findActiveValidatorNames();
+        @Query(value = """
+                        SELECT validator_name
+                        FROM validations.validation_rules
+                        WHERE is_active = TRUE
+                        ORDER BY priority ASC
+                        """, nativeQuery = true)
+        List<String> findAllActiveValidatorNamesNative();
 
-    @Query("""
-            select r from ValidatorRuleEntity r join fetch r.params
-            where r.isActive = true and r.validatorName = :validatorName
-            order by r.id
-            """)
-    List<ValidatorRuleEntity> findActiveRulesWithParams(@Param("validatorName") String validatorName);
+        @Query("""
+                            select distinct vr
+                            from ValidationRuleEntity vr
+                            left join fetch vr.params
+                            where vr.isActive = true
+                            order by vr.priority ASC
+                        """)
+        List<ValidationRuleEntity> findActiveRulesWithParams();
+
+        @Query("""
+                            select vr
+                            from ValidationRuleEntity vr
+                            left join fetch vr.params
+                            where vr.validatorName = :validatorName
+                              and vr.isActive = true
+                        """)
+        List<ValidationRuleEntity> findActiveRulesWithParams(@Param("validatorName") String validatorName);
+
 }

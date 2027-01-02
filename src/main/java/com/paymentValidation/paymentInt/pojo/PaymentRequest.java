@@ -9,13 +9,17 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+
 import lombok.Data;
+
 import org.hibernate.validator.constraints.URL;
 
 import java.util.List;
 
 @Data
 public class PaymentRequest {
+
+
 
     private static final String CURRENCY_CODE = "[A-Za-z]{3}";
     private static final String PERSON_NAME = "(?U)(?=.*\\S)[^\\p{Cc}]+";
@@ -118,4 +122,11 @@ public class PaymentRequest {
         @PositiveOrZero
         private Integer unitAmount;
     }
-}
+
+    /**
+     * Canonical JSON: keys sorted lexicographically, no whitespace, nulls omitted.
+     * Stable across JVM runs — suitable for signing or hashing.
+     */
+
+    }
+

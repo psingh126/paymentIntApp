@@ -5,68 +5,72 @@ import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 
-import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 /** Buffers the payment body once for synchronous HMAC validation and MVC binding. */
 public final class WrappedRequest extends HttpServletRequestWrapper {
-    private static final int MAX_BODY_BYTES = 1024 * 1024;
-    private final byte[] body;
+    private static final int MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
 
-    public WrappedRequest(HttpServletRequest request) throws IOException {
-        super(request);
-        var input = new BufferedInputStream(request.getInputStream());
-        body = input.readNBytes(MAX_BODY_BYTES + 1);
-        if (body.length > MAX_BODY_BYTES) {
-            throw new BodyTooLargeException();
+    private final byte[] buffer;
+
+    public WrappedRequest(HttpServletRequest req) throws IOException {
+        super(req);
+        // Read InputStream and store its content in a buffer, enforcing the size limit.
+        InputStream is = req.getInputStream();
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int read;
+        while ((read = is.read(buf)) > 0) {
+            if (baos.size() + read > MAX_BODY_BYTES) {
+                throw new IOException("Request body exceeds the 1 MiB limit");
+            }
+            baos.write(buf, 0, read);
         }
-    }
-
-    public byte[] getBody() {
-        return body.clone();
-    }
-
-    @Override
-    public BufferedReader getReader() throws IOException {
-        String encoding = getCharacterEncoding();
-        return new BufferedReader(new InputStreamReader(getInputStream(),
-                encoding == null ? StandardCharsets.UTF_8.name() : encoding));
+        this.buffer = baos.toByteArray();
     }
 
     @Override
     public ServletInputStream getInputStream() {
-        return new BufferedServletInputStream(body);
+        // Each call gets an independent stream over the same buffered bytes.
+        return new BufferedServletInputStream(new ByteArrayInputStream(this.buffer));
+    }
+
+    public String getBody() throws IOException {
+        // Return the exact buffered bytes so HMAC verification sees the same payload as MVC binding.
+        return new String(this.buffer, StandardCharsets.UTF_8);
     }
 
     private static final class BufferedServletInputStream extends ServletInputStream {
-        private final ByteArrayInputStream input;
+        private final ByteArrayInputStream bais;
 
-        private BufferedServletInputStream(byte[] body) {
-            this.input = new ByteArrayInputStream(body);
+        BufferedServletInputStream(ByteArrayInputStream bais) {
+            this.bais = bais;
         }
 
         @Override
         public int available() {
-            return input.available();
+            return this.bais.available();
         }
 
         @Override
         public int read() {
-            return input.read();
+            return this.bais.read();
         }
 
         @Override
-        public int read(byte[] bytes, int offset, int length) {
-            return input.read(bytes, offset, length);
+        public int read(byte[] buf, int off, int len) {
+            return this.bais.read(buf, off, len);
         }
 
         @Override
         public boolean isFinished() {
-            return input.available() == 0;
+            return this.bais.available() == 0;
         }
 
         @Override
@@ -75,10 +79,13 @@ public final class WrappedRequest extends HttpServletRequestWrapper {
         }
 
         @Override
-        public void setReadListener(ReadListener listener) {
-            throw new UnsupportedOperationException("Only synchronous reads are supported");
+        public void setReadListener(ReadListener readListener) {
+            throw new UnsupportedOperationException();
         }
     }
 
-    public static final class BodyTooLargeException extends IOException {}
+    @Override
+    public BufferedReader getReader() throws IOException {
+        return new BufferedReader(new InputStreamReader(getInputStream(), StandardCharsets.UTF_8));
+    }
 }

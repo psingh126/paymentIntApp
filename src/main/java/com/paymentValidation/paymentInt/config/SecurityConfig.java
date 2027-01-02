@@ -4,8 +4,12 @@ import com.paymentValidation.paymentInt.security.ExceptionHandlerFilter;
 import com.paymentValidation.paymentInt.security.HmacFilter;
 import com.paymentValidation.paymentInt.service.interfaces.HmacSHAService;
 import com.paymentValidation.paymentInt.util.JsonUtil;
+
+import java.security.Security;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
@@ -13,6 +17,7 @@ import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.session.DisableEncodeUrlFilter;
 
 @Configuration
+
 public class SecurityConfig {
 
     private final HmacSHAService hmacSHAService;

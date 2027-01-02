@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import com.paymentValidation.paymentInt.util.JsonUtil;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +25,7 @@ class StripeProviderHelperTest {
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final StripeProviderHelper helper = new StripeProviderHelper(
-            new StripeProviderClient(new HttpServiceEngine(builder)), new JsonUtil(new JsonMapper()));
+            new StripeProviderClient(new HttpServiceEngine(builder)), new JsonUtil(new JsonMapper()), "test-key");
     private final PaymentRequest request = new PaymentRequest();
 
     StripeProviderHelperTest() {
@@ -32,7 +33,7 @@ class StripeProviderHelperTest {
         var item = new PaymentRequest.LineItem();
         item.setCurrency("inr");
         item.setQuantity(2);
-        item.setProductName("Book");
+        item.setProductName("Book & pen + case");
         item.setUnitAmount(500);
         var payment = new PaymentRequest.Payment();
         payment.setMerchantTxnRef("txn1");
@@ -44,12 +45,19 @@ class StripeProviderHelperTest {
 
     @Test
     void createsSession() {
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("mode", "payment");
+        form.add("success_url", "https://example.test/success");
+        form.add("cancel_url", "https://example.test/cancel");
+        form.add("line_items[0][quantity]", "2");
+        form.add("line_items[0][price_data][currency]", "inr");
+        form.add("line_items[0][price_data][unit_amount]", "500");
+        form.add("line_items[0][price_data][product_data][name]", "Book & pen + case");
         server.expect(requestTo(helper.getUrl()))
+                .andExpect(header("Authorization", "Bearer test-key"))
                 .andExpect(header("Idempotency-Key", "txn1"))
-                .andExpect(content().json("""
-                    {"successUrl":"https://example.test/success","cancelUrl":"https://example.test/cancel",
-                     "lineItems":[{"currency":"inr","amount":500,"quantity":2,"productName":"Book"}]}
-                    """))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(content().formData(form))
                 .andRespond(withSuccess("""
                     {"providerReference":"cs_1","hostUrl":"https://example.test/pay"}
                     """, MediaType.APPLICATION_JSON));

@@ -23,7 +23,7 @@ class StripeProviderClientTest {
 
     @Test
     void returnsValidationDetailsForMissingRequest() {
-        var response = client.httpCall(null);
+        var response = client.makeHttpCall(null);
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals(ErrorCodeEnum.INVALID_HTTP_REQUEST.getErrorMessage(), response.getBody());
     }
@@ -32,7 +32,7 @@ class StripeProviderClientTest {
     void returnsBadGatewayWithoutRetryingPayment() {
         String url = "https://example.test/payment";
         server.expect(requestTo(url)).andRespond(withException(new IOException("connection lost")));
-        var response = client.httpCall(new HttpRequest("payment", HttpMethod.POST, url, new HttpHeaders()));
+        var response = client.makeHttpCall(new HttpRequest("payment", HttpMethod.POST, url, new HttpHeaders()));
         assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
         assertEquals(ErrorCodeEnum.HTTP_REQUEST_FAILED.getErrorMessage(), response.getBody());
         server.verify();

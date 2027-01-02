@@ -12,10 +12,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DuplicationTxnCheckTest {
     @Test
-    void resolvesConfiguredRuleAndRejectsRepeatedReference() {
+    void resolvesConfiguredRuleAndRejectsRepeatedReference() throws Exception {
         assertEquals(DuplicationTxnCheck.class,
                 ValidatorRuleEnum.getValidatorClassByName("DUPLICATION_TXN_CHECK"));
-        var validator = new DuplicationTxnCheck();
+        var constructor = java.util.Arrays.stream(DuplicationTxnCheck.class.getDeclaredConstructors())
+                .min(java.util.Comparator.comparingInt(java.lang.reflect.Constructor::getParameterCount))
+                .orElseThrow();
+        constructor.setAccessible(true);
+        var validator = (DuplicationTxnCheck) constructor.newInstance(
+                new Object[constructor.getParameterCount()]);
         var request = new PaymentRequest();
         var payment = new PaymentRequest.Payment();
         payment.setMerchantTxnRef("txn-123");

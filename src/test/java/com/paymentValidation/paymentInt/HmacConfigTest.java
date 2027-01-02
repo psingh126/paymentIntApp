@@ -1,6 +1,6 @@
 package com.paymentValidation.paymentInt;
 
-import com.paymentValidation.paymentInt.config.Config;
+import com.paymentValidation.paymentInt.config.SecurityConfig;
 import com.paymentValidation.paymentInt.service.impl.HmacSHAImpl;
 import com.paymentValidation.paymentInt.util.JsonUtil;
 import jakarta.servlet.Filter;
@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.test.context.support.TestPropertySourceUtils;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,15 +18,16 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class HmacConfigTest {
     @Configuration
     @EnableWebSecurity
-    @Import(Config.class)
+    @Import(SecurityConfig.class)
     static class TestConfig {
-        @Bean HmacSHAImpl signer() { return new HmacSHAImpl("test-only"); }
+        @Bean HmacSHAImpl signer() { return new HmacSHAImpl(); }
         @Bean JsonUtil jsonUtil() { return new JsonUtil(new JsonMapper()); }
     }
 
@@ -39,22 +41,41 @@ class HmacConfigTest {
     void authenticatesOnlySignedPaymentsAndPreservesBody() throws Exception {
         try (var context = new AnnotationConfigWebApplicationContext()) {
             context.setServletContext(new MockServletContext());
+            TestPropertySourceUtils.addInlinedPropertiesToEnvironment(context, "SECRET_KEY=test-only");
             context.register(TestConfig.class);
             context.refresh();
             var mvc = MockMvcBuilders.standaloneSetup(new Echo())
                     .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
             String body = "{ \"user\":null, \"payment\":null }";
-            String signature = context.getBean(HmacSHAImpl.class)
-                    .generateHmacSHA("{\"payment\":null,\"user\":null}");
+            // Canonicalization strips null fields, so the signed payload is "{}".
+            String signature = context.getBean(HmacSHAImpl.class).generateSignature("{}");
+            // Base64 of the raw 32-byte HMAC-SHA256 digest (44 chars) for the test key.
+            assertEquals("co1S31FuqZak1+fZV/iPhQZu0xRkebFh/dQRYuhBHns=", signature);
             for (String path : new String[]{"/v1/payments/create", "/v1/payments/validate"}) {
                 mvc.perform(post(path).contentType("application/json")
-                        .header("X-Signature", signature).content(body))
+                        .header("HMAC-Signature", signature).content(body))
                         .andExpect(status().isOk()).andExpect(content().string(body));
-                mvc.perform(post(path).content(body)).andExpect(status().isUnauthorized());
-                mvc.perform(post(path).header("X-Signature", signature)
+                mvc.perform(post(path).contentType("application/json")
+                        .header("HMAC-Signature", " \t" + signature + " ").content(body))
+                        .andExpect(status().isOk()).andExpect(content().string(body));
+                mvc.perform(post(path).header("HMAC-Signature", signature.toLowerCase(java.util.Locale.ROOT))
+                        .content(body))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.errorCode").value("10008"));
+                mvc.perform(post(path).header("HMAC-Signature", "   ").content(body))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.errorCode").value("10007"));
+                mvc.perform(post(path).header("HMAC-Signature", "invalid").content(body))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.errorCode").value("10008"));
+                mvc.perform(post(path).content(body))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.errorCode").value("10007"));
+                mvc.perform(post(path).header("HMAC-Signature", signature)
                         .content("{\"payment\":{\"totalAmount\":10}}"))
-                        .andExpect(status().isUnauthorized());
-                mvc.perform(post(path).header("X-Signature", signature).content("{"))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.errorCode").value("10008"));
+                mvc.perform(post(path).header("HMAC-Signature", signature).content("{"))
                         .andExpect(status().isBadRequest());
             }
         }

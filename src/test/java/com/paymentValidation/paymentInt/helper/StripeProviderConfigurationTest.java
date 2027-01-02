@@ -3,9 +3,11 @@ package com.paymentValidation.paymentInt.helper;
 import com.paymentValidation.paymentInt.client.StripeProviderClient;
 import com.paymentValidation.paymentInt.controller.PaymentController;
 import com.paymentValidation.paymentInt.exception.GlobalException;
+import com.paymentValidation.paymentInt.exception.ValidationException;
 import com.paymentValidation.paymentInt.service.impl.PaymentServiceImpl;
 import com.paymentValidation.paymentInt.util.JsonUtil;
-import com.paymentValidation.paymentInt.validationValidatorCache.ValidatorCache;
+import com.paymentValidation.paymentInt.validationCache.ValidatorCache;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -20,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,7 +45,7 @@ class StripeProviderConfigurationTest {
 
     @Test
     void missingEndpointAllowsStartupAndBlocksCheckoutBeforeValidation() throws Exception {
-        try (var context = start(new MockEnvironment())) {
+        try (var context = start(new MockEnvironment().withProperty("stripe.secret-key", "test-key"))) {
             var mvc = MockMvcBuilders.standaloneSetup(context.getBean(PaymentController.class))
                     .setControllerAdvice(context.getBean(GlobalException.class)).build();
             mvc.perform(post("/v1/payments/create").contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -64,11 +67,22 @@ class StripeProviderConfigurationTest {
         }
     }
 
+    @Test
+    void missingSecretKeyBlocksCheckout() throws IOException {
+        try (var context = start(new MockEnvironment().withProperty("stripe-url", "https://example.test/session"))) {
+            var helper = context.getBean(StripeProviderHelper.class);
+            var error = assertThrows(ValidationException.class, helper::requireConfigured);
+            assertEquals(503, error.getHttpStatus().value());
+            verifyNoInteractions(context.getBean(StripeProviderClient.class));
+        }
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"STRIPE_URL", "stripe.url", "Stripe_URL"})
+    @ValueSource(strings = {"stripe-url", "STRIPE_URL", "stripe.url", "Stripe_URL"})
     void resolvesProviderEndpoint(String key) throws IOException {
         String endpoint = "http://stripe-provider.test/checkout";
-        try (var context = start(new MockEnvironment().withProperty(key, endpoint))) {
+        try (var context = start(new MockEnvironment().withProperty(key, endpoint)
+                .withProperty("stripe.secret-key", "test-key"))) {
             var helper = context.getBean(StripeProviderHelper.class);
             assertEquals(endpoint, helper.getUrl());
             helper.requireConfigured();

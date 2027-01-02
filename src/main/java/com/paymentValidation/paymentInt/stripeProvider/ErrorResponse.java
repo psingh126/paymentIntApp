@@ -1,6 +1,7 @@
 package com.paymentValidation.paymentInt.stripeProvider;
 
-import com.fasterxml.jackson.annotation.JsonSetter;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -15,13 +16,19 @@ public class ErrorResponse {
     private String errorCode;
     private String errorMessage;
 
-    @JsonSetter("error")
-    public void setStripeError(StripeError error) {
-        if (error != null) {
-            errorCode = error.code();
-            errorMessage = error.message();
+    /**
+     * Accepts both flat provider errors (errorCode/errorMessage) and Stripe's
+     * nested
+     * {"error": {"code": ..., "message": ...}} format.
+     */
+    public void setError(JsonNode errorNode) {
+        if (errorNode != null && errorNode.isObject()) {
+            if (errorNode.hasNonNull("code")) {
+                this.errorCode = errorNode.get("code").asText();
+            }
+            if (errorNode.hasNonNull("message")) {
+                this.errorMessage = errorNode.get("message").asText();
+            }
         }
     }
-
-    public record StripeError(String code, String message) {}
 }
